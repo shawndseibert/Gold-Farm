@@ -1,0 +1,184 @@
+-- Gild/Core.lua
+local addonName, ns = ...
+
+ns.name = addonName
+ns.version = C_AddOns.GetAddOnMetadata(addonName, "Version") or "dev"
+ns.ahOpen = false
+ns.mailOpen = false
+
+local defaults = {
+    enabled = true,
+    autoScan = true,
+    markets = {},
+    ledger = {},
+    npcTypes = {},
+}
+
+local function ApplyDefaults(target, source)
+    for key, value in pairs(source) do
+        if type(value) == "table" then
+            if type(target[key]) ~= "table" then
+                target[key] = {}
+            end
+            ApplyDefaults(target[key], value)
+        elseif target[key] == nil then
+            target[key] = value
+        end
+    end
+    return target
+end
+
+local events = CreateFrame("Frame")
+local handlers = {}
+
+function ns:RegisterEvent(event, handler)
+    handlers[event] = handler
+    events:RegisterEvent(event)
+end
+
+events:SetScript("OnEvent", function(_, event, ...)
+    local handler = handlers[event]
+    if handler then
+        handler(...)
+    end
+end)
+
+function ns:Print(...)
+    print("|cffd4af37Gold Farm|r:", ...)
+end
+
+local function RefreshIfShown()
+    if ns.UI and ns.UI.frame and ns.UI.frame:IsShown() then
+        ns.UI:Refresh()
+    end
+end
+
+ns:RegisterEvent("ADDON_LOADED", function(loadedAddon)
+    if loadedAddon ~= addonName then
+        return
+    end
+    GildDB = ApplyDefaults(GildDB or {}, defaults)
+    ns.db = GildDB
+    ns:CreateScanFrame()
+    events:UnregisterEvent("ADDON_LOADED")
+end)
+
+ns:RegisterEvent("PLAYER_LOGIN", function()
+    ns:ReadProfile()
+    ns:CatalogItemIDs()
+    ns:InitScanSession()
+    ns:DropNames()
+    if ns.db.enabled then
+        ns.UI:ShowCoin()
+        ns:ShowLauncher()
+        ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house starts a scan.")
+    end
+end)
+
+ns:RegisterEvent("AUCTION_HOUSE_SHOW", function()
+    ns.ahOpen = true
+    ns.scanVisitDone = false
+    RefreshIfShown()
+    if ns.db.autoScan ~= false then
+        C_Timer.After(0.4, function()
+            if ns.ahOpen and not ns.scanVisitDone then
+                ns:StartScan(true)
+            end
+        end)
+    end
+    C_Timer.After(1.2, function()
+        if ns.ahOpen then
+            ns:QueryListedAuctions()
+        end
+    end)
+end)
+
+ns:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+    ns.ahOpen = false
+    ns:CancelScan("Auction house closed before the scan finished.")
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
+    ns:OnReplicateList()
+end)
+
+ns:RegisterEvent("OWNED_AUCTIONS_UPDATED", function()
+    ns:ReadListedAuctions()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("MAIL_SHOW", function()
+    ns.mailOpen = true
+    local canCheck, secondsUntilAllowed = C_Mail.CanCheckInbox()
+    if canCheck then
+        CheckInbox()
+    else
+        C_Timer.After(secondsUntilAllowed or 1, function()
+            if ns.mailOpen and C_Mail.CanCheckInbox() then
+                CheckInbox()
+            end
+        end)
+    end
+    ns:ReadMailbox()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("MAIL_INBOX_UPDATE", function()
+    ns:ReadMailbox()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("MAIL_CLOSED", function()
+    ns.mailOpen = false
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("PLAYER_TARGET_CHANGED", function()
+    if ns:RememberTargetType() then
+        RefreshIfShown()
+    end
+end)
+
+SLASH_GILD1 = "/gf"
+SLASH_GILD2 = "/goldfarm"
+SLASH_GILD3 = "/gild"
+SlashCmdList["GILD"] = function(msg)
+    local command = (msg or ""):match("^(%S*)") or ""
+    command = command:lower()
+
+    if command == "" then
+        ns.UI:Toggle()
+    elseif command == "scan" then
+        ns:StartScan()
+        ns.UI:Show()
+    elseif command == "show" then
+        ns.UI:Show()
+    elseif command == "go" then
+        ns.UI:Show()
+        local advice = ns.UI.selected or (ns.advice and ns.advice[1])
+        if advice then
+            ns:TakeMeThere(advice.entry)
+        end
+    elseif command == "coin" then
+        ns.UI:ResetCoinPosition()
+        ns.UI:ShowCoin()
+        ns:Print("gold coin moved back to the right edge.")
+    elseif command == "ahf" or command == "flip" then
+        ns.UI:ShowTab("ahf")
+    else
+        ns:Print("commands: /gf, /gf scan, /gf go, /gf coin, /gf ahf")
+    end
+end

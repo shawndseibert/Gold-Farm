@@ -1,0 +1,51 @@
+# Gold Farm
+
+Personal gold-per-hour advisor for **WoW: Forever** (Interface `16001`).
+
+Gold Farm reads your character, scans the auction house you are standing at, and ranks farms you can actually run. It does not depend on AHDB. AHDB is a price historian; Gold Farm is the "what should I do this hour" layer.
+
+The AddOns folder stays `Gild` so the local install and saved scans in `GildDB` keep working. In game the addon is named Gold Farm.
+
+## Install with WowUp-CF
+
+WowUp-CF lives in `C:\Users\seiborg\AppData\Local\Programs\wowup-cf`. That folder is the manager. Forever addons go in:
+
+```
+E:\World of Warcraft\_forever_\Interface\AddOns\Gild
+```
+
+Run `Install-WowUp.ps1` to link that folder to this workspace. Saved edits are what Forever loads. In game, `/reload` picks them up.
+
+WowUp lists a linked folder only when **Options**, **Application**, **Enable Symlink Support** is on. Then use **My Addons**, **Re-Scan Folders**.
+
+## Update with WowUp-CF
+
+WowUp updates an addon from a release source. `Package-WowUp.ps1` builds `dist\Gild-<version>-forever.zip`. Publish that zip on a GitHub release, then in WowUp use **Get Addons**, **Install from URL**, and paste the repository URL. Later versions show up under **Check Updates**.
+
+Until a release exists, local testing uses the linked folder. Keep Gild ignored in WowUp so a later update check does not replace that link.
+
+## Use
+
+1. Open Gold Farm from OneForAll's plugins tab, the minimap AddOns menu, the gold coin, or `/gf`. Drag the coin wherever you want. `/gf coin` puts it back on the right edge.
+2. Open your faction auction house. Gold Farm starts a scan on its own.
+3. Click **Scan AH** or type `/gf scan` to scan again.
+4. Forever allows one full scan about every 15 minutes. If another addon already loaded the auction list, Gold Farm reads that list and still finishes.
+
+The hero card is the best current option for this character. Gold per hour is an estimate: the price that sells soon, after the 5% faction cut, times a conservative hourly yield, then reduced when that item sells slowly. A cheaper item that sells at once can beat a dearer item that sits. It is not gold already waiting in a bag or mailbox. Herbalism, mining, skinning, cloth, and fishing all use the same ranking. A kill farm can count more than one drop from the same mobs, such as Wetlands raptors for Medium Leather and Raptor Eggs. Kill pace uses character level against the mob levels, specialization role, and run speed. Local NPC data has spawn counts and levels. It does not store respawn timers. The AHF tab, Auction House Flip, lists the current flips with item icons, buy price, the sell-soon price after the cut, profit, listed supply, and sale speed. The list scrolls. A flip has to beat the price buyers can already pay, not a higher market average. A scan cannot see completed sales, so sell time stays unknown until a second full scan shows how many units left the listings.
+
+The card shows the farm item with its bag icon. Hover the icon for the same item tooltip as a bag. Shift-click an item icon to paste the link into chat. If the Auction House Buy tab is open and chat is closed, shift-click puts the item name in the Auction House search. A kill farm then lists the best mobs, each with a portrait, the farm items that mob yields, and the Questie drop chance when the local Forever table has one. A missing chance is marked unknown. Skinning leather is marked skinned, because the stored leather number is a loot chance, not the skinning yield. Skinning camps list the beasts you can actually hunt, ordered by how many spawn in the zone. The hourly gold uses the latest full auction scan. The earlier 66 gold figure came from a partial list of 2,048 auctions. Gather farms name the node when Gold Farm knows it. The card also lists the three steps for that farm. **Take me there** opens the zone map, drops a pin when Gold Farm knows the spot, and prints the item, NPCs, and steps in chat. A fishing pin sits on a known pool in that zone. If Gold Farm has no spot for the farm, it clears the previous pin so an older marker does not stay on the map. Click a row to guide that farm. The other top farms stay listed, including #1, so you can click back. `/gf go` does the same for the selected farm.
+
+Open a mailbox to total gold waiting there, including auction sales that have not been collected. Open the auction house to total what is still listed and the potential earnings after the house cut. Gold Farm keeps the last checked amounts until the next visit.
+
+## What stays local
+
+Auction scans cannot see completed sales. Listed quantity is supply, not demand. After a second full scan, a drop in listed quantity is only a lower bound on turnover, because new listings can arrive in the same window. Gold Farm does not measure your own farming session. Prices are stored per region + ruleset/realm + faction in `GildDB`.
+
+## Commands
+
+- `/gf` toggle the window (`/goldfarm` and `/gild` do the same)
+- `/gf scan` full auction scan
+- `/gf go` open the map and guide the selected farm
+- `/gf coin` reset the gold coin position
+- `/gf ahf` open the Auction House Flip tab
+- Opening the auction house starts a scan automatically
