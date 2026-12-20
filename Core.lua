@@ -12,6 +12,8 @@ local defaults = {
     markets = {},
     ledger = {},
     npcTypes = {},
+    session = {},
+    collapsed = false,
 }
 
 local function ApplyDefaults(target, source)
@@ -48,8 +50,13 @@ function ns:Print(...)
 end
 
 local function RefreshIfShown()
-    if ns.UI and ns.UI.frame and ns.UI.frame:IsShown() then
+    if not ns.UI then
+        return
+    end
+    if ns.UI.frame and ns.UI.frame:IsShown() then
         ns.UI:Refresh()
+    elseif ns.UI.widget and ns.UI.widget:IsShown() then
+        ns.UI:RefreshWidget()
     end
 end
 
@@ -67,9 +74,13 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns:ReadProfile()
     ns:CatalogItemIDs()
     ns:InitScanSession()
+    ns:StartSession()
     ns:DropNames()
     if ns.db.enabled then
         ns.UI:ShowCoin()
+        if ns.db.collapsed then
+            ns.UI:Collapse()
+        end
         ns:ShowLauncher()
         ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house starts a scan.")
     end
@@ -138,10 +149,6 @@ ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
     RefreshIfShown()
 end)
 
-ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
-    RefreshIfShown()
-end)
-
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     RefreshIfShown()
 end)
@@ -150,6 +157,58 @@ ns:RegisterEvent("PLAYER_TARGET_CHANGED", function()
     if ns:RememberTargetType() then
         RefreshIfShown()
     end
+end)
+
+ns:RegisterEvent("PLAYER_LOGOUT", function()
+    ns:MarkSessionLogout()
+end)
+
+ns:RegisterEvent("PLAYER_LEAVING_WORLD", function()
+    ns:MarkSessionLogout()
+end)
+
+ns:RegisterEvent("CHAT_MSG_LOOT", function(text, _, _, _, _, _, _, _, _, _, _, guid)
+    ns:OnSessionLoot(text, guid)
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("CHAT_MSG_MONEY", function()
+    ns:OnSessionMoneyChat()
+end)
+
+ns:RegisterEvent("PLAYER_MONEY", function()
+    ns:OnSessionMoney()
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("QUEST_TURNED_IN", function(_, _, moneyReward)
+    ns:OnSessionQuest(moneyReward)
+    RefreshIfShown()
+end)
+
+ns:RegisterEvent("MERCHANT_SHOW", function()
+    ns:OnSessionMerchant(true)
+end)
+
+ns:RegisterEvent("MERCHANT_CLOSED", function()
+    ns:OnSessionMerchant(false)
+end)
+
+ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
+    ns:OnSessionRepair()
+end)
+
+ns:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function()
+    ns:OnSessionAuctionBuy()
+end)
+
+ns:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function()
+    ns:OnSessionAuctionFee()
+end)
+
+ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+    ns:OnSessionItemInfo()
+    RefreshIfShown()
 end)
 
 SLASH_GILD1 = "/gf"
@@ -178,7 +237,11 @@ SlashCmdList["GILD"] = function(msg)
         ns:Print("gold coin moved back to the right edge.")
     elseif command == "ahf" or command == "flip" then
         ns.UI:ShowTab("ahf")
+    elseif command == "session" then
+        ns.UI:ShowTab("session")
+    elseif command == "mini" or command == "widget" then
+        ns.UI:Collapse()
     else
-        ns:Print("commands: /gf, /gf scan, /gf go, /gf coin, /gf ahf")
+        ns:Print("commands: /gf, /gf scan, /gf go, /gf coin, /gf ahf, /gf session, /gf mini")
     end
 end

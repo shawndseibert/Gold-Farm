@@ -1,13 +1,17 @@
 -- Gild/UI.lua
 local _, ns = ...
 
-local WIDTH, HEIGHT = 400, 950
+local WIDTH, HEIGHT = 440, 1064
 local ROW_H = 48
-local ROW_TOP = 568
-local LEDGER_TOP = 736
+local ROW_TOP = 682
+local LEDGER_TOP = 850
+local PAGE_TOP = 196
 local LEDGER_ROWS = 10
 local MOB_ROWS = 5
-local MOB_H = 26
+local MOB_H = 22
+local HERO_H = 468
+local HERO_FOOTER = 76
+local NOTE_MAX_H = 46
 
 local function InCombat()
     return InCombatLockdown and InCombatLockdown() or false
@@ -193,6 +197,7 @@ function UI:Create()
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
+    frame:SetClipsChildren(true)
     EnableDrag(frame, frame)
     PaintBackdrop(frame, 0.055, 0.048, 0.038, 0.97)
     tinsert(UISpecialFrames, "GildFrame")
@@ -238,7 +243,36 @@ function UI:Create()
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -8, -8)
     close:SetScript("OnClick", function()
+        if ns.db then
+            ns.db.collapsed = false
+        end
+        if UI.widget then
+            UI.widget:Hide()
+        end
         frame:Hide()
+    end)
+
+    local minimize = CreateFrame("Button", nil, frame)
+    minimize:SetSize(20, 20)
+    minimize:SetPoint("RIGHT", close, "LEFT", -2, 1)
+    minimize:SetNormalAtlas("ui-questtrackerbutton-collapse-all")
+    minimize:SetPushedAtlas("ui-questtrackerbutton-collapse-all-pressed")
+    minimize:SetHighlightAtlas("UI-Panel-MinimizeButton-Highlight")
+    minimize:SetScript("OnClick", function()
+        if ns.db and ns.db.collapsed then
+            UI:Expand()
+        else
+            UI:Collapse()
+        end
+    end)
+    minimize:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Collapse")
+        GameTooltip:AddLine("Shrinks Gold Farm to the top banner and keeps the session gold live.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    minimize:SetScript("OnLeave", function()
+        GameTooltip:Hide()
     end)
     close:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -250,23 +284,86 @@ function UI:Create()
     end)
 
     local identity = MakeFont(frame, "GameFontHighlightSmall")
-    identity:SetPoint("TOPLEFT", 18, -78)
-    identity:SetPoint("TOPRIGHT", -18, -78)
+    identity:SetPoint("TOPLEFT", 18, -74)
+    identity:SetPoint("TOPRIGHT", -18, -74)
     identity:SetJustifyH("LEFT")
-    identity:SetTextColor(0.70, 0.68, 0.62)
+    identity:SetWordWrap(false)
+    identity:SetTextColor(0.78, 0.76, 0.70)
 
-    local function MakeTab(label, tabID)
+    local professions = MakeFont(frame, "GameFontDisableSmall")
+    professions:SetPoint("TOPLEFT", 18, -90)
+    professions:SetPoint("TOPRIGHT", -18, -90)
+    professions:SetJustifyH("LEFT")
+    professions:SetWordWrap(false)
+    professions:SetTextColor(0.62, 0.58, 0.48)
+
+    local sessionBar = CreateFrame("Button", nil, frame, "BackdropTemplate")
+    sessionBar:SetPoint("TOPLEFT", 14, -108)
+    sessionBar:SetPoint("TOPRIGHT", -14, -108)
+    sessionBar:SetHeight(50)
+    PaintBackdrop(sessionBar, 0.08, 0.07, 0.05, 0.96)
+    sessionBar:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+    EnableDrag(sessionBar, frame)
+    sessionBar:RegisterForClicks("LeftButtonUp")
+    sessionBar:SetScript("OnClick", function()
+        UI.tab = "session"
+        UI:Refresh()
+    end)
+    sessionBar:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(0.93, 0.78, 0.38, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Session gold")
+        GameTooltip:AddLine("Projected gain for this play stretch, after spends.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sessionBar:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+        GameTooltip:Hide()
+    end)
+
+    local sessionKicker = MakeFont(sessionBar, "GameFontNormalSmall")
+    sessionKicker:SetPoint("TOPLEFT", 10, -6)
+    sessionKicker:SetText("SESSION")
+    sessionKicker:SetTextColor(0.83, 0.69, 0.35)
+
+    local sessionNet = MakeFont(sessionBar, "GameFontNormalLarge", 16)
+    sessionNet:SetPoint("BOTTOMLEFT", 10, 8)
+    sessionNet:SetTextColor(0.96, 0.84, 0.42)
+
+    local sessionRate = MakeFont(sessionBar, "GameFontNormal")
+    sessionRate:SetPoint("RIGHT", -10, 2)
+    sessionRate:SetJustifyH("RIGHT")
+    sessionRate:SetTextColor(0.93, 0.82, 0.48)
+
+    local sessionMood = MakeFont(sessionBar, "GameFontDisableSmall")
+    sessionMood:SetPoint("TOPRIGHT", -10, -7)
+    sessionMood:SetJustifyH("RIGHT")
+
+    local miniNet = MakeFont(frame, "GameFontNormal", 14)
+    miniNet:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+    miniNet:Hide()
+
+    local miniRate = MakeFont(frame, "GameFontHighlightSmall")
+    miniRate:SetPoint("LEFT", miniNet, "RIGHT", 10, 0)
+    miniRate:Hide()
+
+    local miniMood = MakeFont(frame, "GameFontNormalSmall")
+    miniMood:SetPoint("RIGHT", minimize, "LEFT", -10, 0)
+    miniMood:SetJustifyH("RIGHT")
+    miniMood:Hide()
+
+    local function MakeTab(label, tabID, tip)
         local tab = CreateFrame("Button", nil, frame)
-        tab:SetSize(54, 20)
+        tab:SetSize(78, 24)
         tab.tabID = tabID
-        local text = MakeFont(tab, "GameFontNormalSmall")
+        local text = MakeFont(tab, "GameFontNormal")
         text:SetPoint("CENTER", 0, 1)
         text:SetText(label)
         tab.label = text
         local line = tab:CreateTexture(nil, "ARTWORK")
         line:SetHeight(2)
-        line:SetPoint("BOTTOMLEFT", 6, 0)
-        line:SetPoint("BOTTOMRIGHT", -6, 0)
+        line:SetPoint("BOTTOMLEFT", 8, 0)
+        line:SetPoint("BOTTOMRIGHT", -8, 0)
         line:SetColorTexture(0.83, 0.69, 0.35, 1)
         tab.line = line
         tab:SetScript("OnClick", function()
@@ -275,11 +372,7 @@ function UI:Create()
         end)
         tab:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            if tabID == "ahf" then
-                GameTooltip:SetText("Auction House Flip")
-            else
-                GameTooltip:SetText("Farm")
-            end
+            GameTooltip:SetText(tip)
             GameTooltip:Show()
             UI:PaintTabs()
         end)
@@ -290,15 +383,17 @@ function UI:Create()
         return tab
     end
 
-    local farmTab = MakeTab("Farm", "farm")
-    farmTab:SetPoint("TOPLEFT", 16, -96)
-    local ahfTab = MakeTab("AHF", "ahf")
-    ahfTab:SetPoint("LEFT", farmTab, "RIGHT", 6, 0)
+    local farmTab = MakeTab("Farm", "farm", "What to farm now")
+    farmTab:SetPoint("TOPLEFT", 16, -166)
+    local sessionTab = MakeTab("Session", "session", "This session's gold")
+    sessionTab:SetPoint("LEFT", farmTab, "RIGHT", 8, 0)
+    local ahfTab = MakeTab("Flips", "ahf", "Auction House Flip")
+    ahfTab:SetPoint("LEFT", sessionTab, "RIGHT", 8, 0)
 
     local hero = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    hero:SetPoint("TOPLEFT", 14, -126)
-    hero:SetPoint("TOPRIGHT", -14, -126)
-    hero:SetHeight(424)
+    hero:SetPoint("TOPLEFT", 14, -PAGE_TOP)
+    hero:SetPoint("TOPRIGHT", -14, -PAGE_TOP)
+    hero:SetHeight(HERO_H)
     PaintBackdrop(hero, 0.10, 0.09, 0.07, 0.95)
     hero:SetBackdropBorderColor(0.83, 0.69, 0.35, 0.85)
     EnableDrag(hero, frame)
@@ -319,17 +414,20 @@ function UI:Create()
     heroZone:SetTextColor(0.72, 0.72, 0.70)
 
     local heroGold = MakeFont(hero, "GameFontNormalLarge")
-    heroGold:SetPoint("BOTTOMLEFT", 12, 46)
-    heroGold:SetPoint("RIGHT", -136, 46)
+    heroGold:SetPoint("BOTTOMLEFT", 12, 44)
+    heroGold:SetPoint("RIGHT", -140, 44)
+    heroGold:SetJustifyH("LEFT")
+    heroGold:SetWordWrap(false)
     heroGold:SetTextColor(0.98, 0.86, 0.42)
 
     local heroWhy = MakeFont(hero, "GameFontDisableSmall")
     heroWhy:SetPoint("BOTTOMLEFT", 12, 8)
-    heroWhy:SetPoint("RIGHT", -136, 8)
+    heroWhy:SetPoint("RIGHT", -140, 8)
     heroWhy:SetHeight(32)
     heroWhy:SetJustifyH("LEFT")
     heroWhy:SetJustifyV("BOTTOM")
     heroWhy:SetWordWrap(true)
+    heroWhy:SetMaxLines(2)
 
     local itemButtons = {}
     for i = 1, 2 do
@@ -360,6 +458,8 @@ function UI:Create()
     heroDrop:SetJustifyV("TOP")
     heroDrop:SetWordWrap(true)
     heroDrop:SetSpacing(2)
+    heroDrop:SetMaxLines(3)
+    heroDrop:SetHeight(NOTE_MAX_H)
     heroDrop:SetTextColor(0.90, 0.86, 0.74)
 
     local mobRows = {}
@@ -371,7 +471,7 @@ function UI:Create()
         EnableDrag(row, frame)
 
         local model = CreateFrame("PlayerModel", nil, row)
-        model:SetSize(24, 24)
+        model:SetSize(20, 20)
         model:SetPoint("LEFT", 2, 0)
         model:EnableMouse(false)
         row.model = model
@@ -401,16 +501,17 @@ function UI:Create()
 
     local heroSteps = MakeFont(hero, "GameFontHighlightSmall")
     heroSteps:SetPoint("TOPLEFT", 12, -268)
-    heroSteps:SetPoint("BOTTOMRIGHT", -12, 84)
+    heroSteps:SetPoint("BOTTOMRIGHT", -12, HERO_FOOTER)
     heroSteps:SetJustifyH("LEFT")
     heroSteps:SetJustifyV("TOP")
     heroSteps:SetWordWrap(true)
     heroSteps:SetSpacing(2)
+    heroSteps:SetMaxLines(6)
     heroSteps:SetTextColor(0.82, 0.82, 0.78)
 
     local goBtn = CreateFrame("Button", nil, hero, "UIPanelButtonTemplate")
     goBtn:SetSize(118, 22)
-    goBtn:SetPoint("BOTTOMRIGHT", -10, 8)
+    goBtn:SetPoint("BOTTOMRIGHT", -10, 12)
     goBtn:SetText("Take me there")
     goBtn:SetScript("OnClick", function()
         local advice = UI.selected or (ns.advice and ns.advice[1])
@@ -504,8 +605,8 @@ function UI:Create()
     end)
 
     local flipPage = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    flipPage:SetPoint("TOPLEFT", 14, -126)
-    flipPage:SetPoint("TOPRIGHT", -14, -126)
+    flipPage:SetPoint("TOPLEFT", 14, -PAGE_TOP)
+    flipPage:SetPoint("TOPRIGHT", -14, -PAGE_TOP)
     flipPage:SetPoint("BOTTOMLEFT", 14, 42)
     flipPage:SetPoint("BOTTOMRIGHT", -14, 42)
     PaintBackdrop(flipPage, 0.08, 0.07, 0.05, 0.96)
@@ -543,7 +644,7 @@ function UI:Create()
     flipScroll:EnableMouseWheel(true)
 
     local flipChild = CreateFrame("Frame", nil, flipScroll)
-    flipChild:SetSize(330, 1)
+    flipChild:SetSize(370, 1)
     flipScroll:SetScrollChild(flipChild)
 
     local flipRows = {}
@@ -613,10 +714,127 @@ function UI:Create()
         flipRows[i] = row
     end
 
+    local sessionPage = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    sessionPage:SetPoint("TOPLEFT", 14, -PAGE_TOP)
+    sessionPage:SetPoint("TOPRIGHT", -14, -PAGE_TOP)
+    sessionPage:SetPoint("BOTTOMLEFT", 14, 42)
+    sessionPage:SetPoint("BOTTOMRIGHT", -14, 42)
+    PaintBackdrop(sessionPage, 0.08, 0.07, 0.05, 0.96)
+    sessionPage:SetBackdropBorderColor(0.83, 0.69, 0.35, 0.85)
+    EnableDrag(sessionPage, frame)
+    sessionPage:Hide()
+
+    local sessionTitle = MakeFont(sessionPage, "GameFontNormalSmall")
+    sessionTitle:SetPoint("TOPLEFT", 14, -12)
+    sessionTitle:SetText("THIS SESSION")
+    sessionTitle:SetTextColor(0.83, 0.69, 0.35)
+
+    local sessionVerdict = MakeFont(sessionPage, "GameFontNormalLarge", 18)
+    sessionVerdict:SetPoint("TOPLEFT", 14, -32)
+    sessionVerdict:SetPoint("RIGHT", -14, 0)
+    sessionVerdict:SetJustifyH("LEFT")
+
+    local sessionBig = MakeFont(sessionPage, "GameFontNormalLarge", 22)
+    sessionBig:SetPoint("TOPLEFT", 14, -58)
+    sessionBig:SetTextColor(0.96, 0.84, 0.42)
+
+    local sessionHour = MakeFont(sessionPage, "GameFontNormal")
+    sessionHour:SetPoint("TOPLEFT", 14, -88)
+    sessionHour:SetPoint("RIGHT", -14, 0)
+    sessionHour:SetJustifyH("LEFT")
+    sessionHour:SetWordWrap(false)
+    sessionHour:SetTextColor(0.93, 0.82, 0.48)
+
+    local sessionNote = MakeFont(sessionPage, "GameFontDisableSmall")
+    sessionNote:SetPoint("TOPLEFT", 14, -112)
+    sessionNote:SetPoint("TOPRIGHT", -14, -112)
+    sessionNote:SetHeight(64)
+    sessionNote:SetJustifyH("LEFT")
+    sessionNote:SetJustifyV("TOP")
+    sessionNote:SetWordWrap(true)
+    sessionNote:SetMaxLines(4)
+
+    local tradeRows = {}
+    for i = 1, 6 do
+        local row = CreateFrame("Frame", nil, sessionPage)
+        row:SetHeight(28)
+        row:SetPoint("TOPLEFT", 14, -188 - ((i - 1) * 32))
+        row:SetPoint("TOPRIGHT", -14, -188 - ((i - 1) * 32))
+        EnableDrag(row, frame)
+
+        local name = MakeFont(row, "GameFontHighlightSmall")
+        name:SetPoint("LEFT", 0, 6)
+        name:SetWidth(88)
+        name:SetJustifyH("LEFT")
+        row.name = name
+
+        local qty = MakeFont(row, "GameFontDisableSmall")
+        qty:SetPoint("LEFT", 90, 6)
+        qty:SetWidth(54)
+        qty:SetJustifyH("LEFT")
+        row.qty = qty
+
+        local value = MakeFont(row, "GameFontNormalSmall")
+        value:SetPoint("RIGHT", 0, 6)
+        value:SetJustifyH("RIGHT")
+        value:SetTextColor(0.93, 0.82, 0.48)
+        row.value = value
+
+        local track = row:CreateTexture(nil, "ARTWORK")
+        track:SetHeight(4)
+        track:SetPoint("BOTTOMLEFT", 0, 2)
+        track:SetPoint("BOTTOMRIGHT", 0, 2)
+        track:SetColorTexture(0.22, 0.20, 0.16, 1)
+        row.track = track
+
+        local fill = row:CreateTexture(nil, "OVERLAY")
+        fill:SetHeight(4)
+        fill:SetPoint("BOTTOMLEFT", 0, 2)
+        fill:SetColorTexture(0.83, 0.69, 0.35, 1)
+        row.fill = fill
+
+        tradeRows[i] = row
+    end
+
+    local sessionLines = {}
+    for i = 1, 8 do
+        local label = MakeFont(sessionPage, "GameFontDisableSmall")
+        label:SetPoint("TOPLEFT", 14, -392 - ((i - 1) * 18))
+        label:SetWidth(150)
+        label:SetJustifyH("LEFT")
+        local value = MakeFont(sessionPage, "GameFontHighlightSmall")
+        value:SetPoint("TOPLEFT", 170, -392 - ((i - 1) * 18))
+        value:SetPoint("RIGHT", -14, 0)
+        value:SetJustifyH("LEFT")
+        sessionLines[i] = { label = label, value = value }
+    end
+
     self.frame = frame
+    self.banner = banner
+    self.bannerLine = bannerLine
+    self.title = title
+    self.subtitle = subtitle
+    self.close = close
+    self.minimize = minimize
+    self.miniNet = miniNet
+    self.miniRate = miniRate
+    self.miniMood = miniMood
     self.identity = identity
+    self.professions = professions
+    self.sessionBar = sessionBar
+    self.sessionNet = sessionNet
+    self.sessionRate = sessionRate
+    self.sessionMood = sessionMood
     self.farmTab = farmTab
+    self.sessionTab = sessionTab
     self.ahfTab = ahfTab
+    self.sessionPage = sessionPage
+    self.sessionVerdict = sessionVerdict
+    self.sessionBig = sessionBig
+    self.sessionHour = sessionHour
+    self.sessionNote = sessionNote
+    self.tradeRows = tradeRows
+    self.sessionLines = sessionLines
     self.hero = hero
     self.ledger = ledger
     self.flipPage = flipPage
@@ -661,6 +879,57 @@ function UI:HideMobRows()
     end
 end
 
+local function NoteHeight(fontString)
+    local text = fontString:GetText()
+    if not text or text == "" then
+        return 0
+    end
+    return NOTE_MAX_H
+end
+
+function UI:LayoutFarmCard()
+    if not self.heroDrop or not self.heroSteps then
+        return
+    end
+
+    local noteH = NoteHeight(self.heroDrop)
+    self.heroDrop:SetHeight(math.max(noteH, 1))
+
+    local y = -108
+    if noteH > 0 then
+        y = y - noteH - 8
+    end
+
+    local shown = 0
+    local rows = self.mobRows or {}
+    for i = 1, #rows do
+        local row = rows[i]
+        if row:IsShown() then
+            shown = shown + 1
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 10, y - ((shown - 1) * MOB_H))
+            row:SetPoint("TOPRIGHT", -10, y - ((shown - 1) * MOB_H))
+        end
+    end
+
+    local stepsTop = y - (shown * MOB_H)
+    if shown > 0 or noteH > 0 then
+        stepsTop = stepsTop - 10
+    end
+    self.heroSteps:ClearAllPoints()
+    self.heroSteps:SetPoint("TOPLEFT", 12, stepsTop)
+    self.heroSteps:SetPoint("BOTTOMRIGHT", -12, HERO_FOOTER)
+
+    local available = HERO_H + stepsTop - HERO_FOOTER
+    local lines = math.floor(available / 14)
+    if lines < 2 then
+        lines = 2
+    elseif lines > 6 then
+        lines = 6
+    end
+    self.heroSteps:SetMaxLines(lines)
+end
+
 function UI:ShowFarmCard(entry)
     local card = ns:FarmCard(entry, MOB_ROWS)
     self.heroDrop:SetText(card.note or "")
@@ -693,7 +962,7 @@ function UI:ShowFarmCard(entry)
 end
 
 function UI:PaintTabs()
-    local tabs = { self.farmTab, self.ahfTab }
+    local tabs = { self.farmTab, self.sessionTab, self.ahfTab }
     for i = 1, #tabs do
         local tab = tabs[i]
         if tab then
@@ -711,10 +980,7 @@ end
 
 function UI:ShowTab(tabID)
     self.tab = tabID or "farm"
-    self:Refresh()
-    if self.frame then
-        self.frame:Show()
-    end
+    self:Show()
 end
 
 function UI:RefreshFlips()
@@ -768,7 +1034,9 @@ function UI:RefreshFlips()
 end
 
 function UI:ApplyTab()
-    local farm = self.tab ~= "ahf"
+    local farm = self.tab == "farm" or self.tab == nil
+    local session = self.tab == "session"
+    local flips = self.tab == "ahf"
     if self.hero then
         self.hero:SetShown(farm)
     end
@@ -782,9 +1050,143 @@ function UI:ApplyTab()
         end
     end
     if self.flipPage then
-        self.flipPage:SetShown(not farm)
+        self.flipPage:SetShown(flips)
+    end
+    if self.sessionPage then
+        self.sessionPage:SetShown(session)
     end
     self:PaintTabs()
+end
+
+local function SignedMoney(copper)
+    copper = math.floor(copper or 0)
+    if copper < 0 then
+        return "-" .. ns:MoneyText(-copper)
+    end
+    if copper > 0 then
+        return "+" .. ns:MoneyText(copper)
+    end
+    return ns:MoneyText(0)
+end
+
+local function PlayedText(seconds)
+    seconds = math.max(0, math.floor(seconds or 0))
+    local hours = math.floor(seconds / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
+    if hours > 0 then
+        return string.format("%dh %dm", hours, minutes)
+    end
+    return string.format("%dm", minutes)
+end
+
+local function SessionTone(net)
+    if net > 0 then
+        return 0.45, 0.86, 0.48, "Ahead"
+    end
+    if net < 0 then
+        return 0.92, 0.38, 0.32, "Behind"
+    end
+    return 0.93, 0.82, 0.48, "Even"
+end
+
+function UI:RefreshSessionBar()
+    if not self.sessionNet then
+        return
+    end
+    local summary = ns:SessionSummary()
+    local r, g, b, mood = SessionTone(summary.net)
+    self.sessionNet:SetText(SignedMoney(summary.net))
+    self.sessionNet:SetTextColor(r, g, b)
+    if summary.played >= 60 then
+        self.sessionRate:SetText(SignedMoney(summary.perHour) .. " / hour")
+    else
+        self.sessionRate:SetText("Gold / hour after 1 min")
+    end
+    self.sessionRate:SetTextColor(r, g, b)
+    self.sessionMood:SetText(mood .. "  ·  " .. PlayedText(summary.played))
+    self.sessionMood:SetTextColor(r, g, b)
+    self:RefreshWidget()
+end
+
+function UI:RefreshSession()
+    if not self.sessionPage then
+        return
+    end
+    local summary = ns:SessionSummary()
+    local r, g, b, mood = SessionTone(summary.net)
+    if summary.net > 0 then
+        self.sessionVerdict:SetText("This session is paying.")
+    elseif summary.net < 0 then
+        self.sessionVerdict:SetText("This session is in the hole.")
+    else
+        self.sessionVerdict:SetText("Nothing gained or lost yet.")
+    end
+    self.sessionVerdict:SetTextColor(r, g, b)
+    self.sessionBig:SetText(SignedMoney(summary.net))
+    self.sessionBig:SetTextColor(r, g, b)
+    if summary.played >= 60 then
+        self.sessionHour:SetText(SignedMoney(summary.perHour) .. " per hour   ·   " .. PlayedText(summary.played) .. " played")
+    else
+        self.sessionHour:SetText("Gold per hour shows after one minute.   ·   " .. PlayedText(summary.played) .. " played")
+    end
+    self.sessionHour:SetTextColor(r, g, b)
+    self.sessionNote:SetText("Haul is priced at the sell-soon auction price after the 5% cut, or vendor price if the last scan has none. Spends are repairs, buys, and auction fees. The session resets after 4 hours logged out. Farm ranking does not use this.")
+
+    local peak = 1
+    for i = 1, #summary.trades do
+        if summary.trades[i].copper > peak then
+            peak = summary.trades[i].copper
+        end
+    end
+    local rows = self.tradeRows or {}
+    for i = 1, #rows do
+        local trade = summary.trades[i]
+        local row = rows[i]
+        if trade then
+            row.name:SetText(trade.label)
+            row.qty:SetText(trade.qty > 0 and (trade.qty .. " items") or "none yet")
+            row.value:SetText(ns:MoneyText(trade.copper))
+            local width = math.max(4, math.floor(380 * (trade.copper / peak)))
+            if trade.copper <= 0 then
+                width = 4
+                row.fill:SetColorTexture(0.32, 0.28, 0.22, 1)
+            else
+                row.fill:SetColorTexture(0.83, 0.69, 0.35, 1)
+            end
+            row.fill:SetWidth(width)
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+
+    local lines = {
+        { "Haul, projected", ns:MoneyText(summary.haul) },
+        { "Coin looted", ns:MoneyText(summary.coin) },
+        { "Quest gold", ns:MoneyText(summary.quest) },
+        { "Other gold in", ns:MoneyText(summary.other) },
+        { "Repairs", "-" .. ns:MoneyText(summary.repair) },
+        { "Buys", "-" .. ns:MoneyText(summary.buy + summary.ahBuy) },
+        { "Auction fees", "-" .. ns:MoneyText(summary.ahFee) },
+        { "Cash vs session start", SignedMoney(summary.cash) },
+    }
+    for i = 1, #(self.sessionLines or {}) do
+        local slot = self.sessionLines[i]
+        local line = lines[i]
+        if line then
+            slot.label:SetText(line[1])
+            slot.value:SetText(line[2])
+            if i >= 5 and i <= 7 then
+                slot.value:SetTextColor(0.92, 0.48, 0.40)
+            elseif i == 8 then
+                local cr, cg, cb = SessionTone(summary.cash)
+                slot.value:SetTextColor(cr, cg, cb)
+            else
+                slot.value:SetTextColor(0.86, 0.84, 0.76)
+            end
+        end
+    end
+    self:RefreshSessionBar()
 end
 
 function UI:Refresh()
@@ -800,15 +1202,18 @@ function UI:Refresh()
     end
 
     self.identity:SetText(string.format(
-        "%s  ·  %s  ·  %s  ·  %s %d%s%s",
+        "%s  ·  %s  ·  %s %s  ·  Level %d%s",
         profile.realm ~= "" and profile.realm or profile.region,
         profile.factionName,
         profile.raceName,
         profile.className,
         profile.level,
-        profile.specName and ("  ·  " .. profile.specName) or "",
-        #profText > 0 and ("  ·  " .. table.concat(profText, ", ")) or ""
+        profile.specName and ("  ·  " .. profile.specName) or ""
     ))
+    if self.professions then
+        self.professions:SetText(#profText > 0 and table.concat(profText, "   ") or "No professions read yet")
+    end
+    self:RefreshSessionBar()
 
     local best = ranked[1]
     local selected = self.selected
@@ -887,6 +1292,7 @@ function UI:Refresh()
             self.heroWhy:SetText("No auction prices yet. Showing vendor value until you scan.")
         end
         self.goBtn:Enable()
+        self:LayoutFarmCard()
     else
         self.heroTitle:SetText("No eligible farm yet")
         self.heroZone:SetText("Train a gathering skill or reach a higher level.")
@@ -903,6 +1309,7 @@ function UI:Refresh()
         self.heroSteps:SetText("")
         self.heroWhy:SetText("Gold Farm ranks work this character can actually do.")
         self.goBtn:Disable()
+        self:LayoutFarmCard()
     end
 
     local others = {}
@@ -973,7 +1380,9 @@ function UI:Refresh()
         self.scanBtn:Disable()
     end
     self:RefreshFlips()
+    self:RefreshSession()
     self:ApplyTab()
+    self:ApplyCollapsed()
 end
 
 function UI:SaveCoinPosition()
@@ -1081,21 +1490,365 @@ end
 
 function UI:ShowCoin()
     self:CreateCoin()
+    if ns.db and ns.db.collapsed and self.frame and self.frame:IsShown() then
+        self.coin:Hide()
+        return
+    end
     self.coin:Show()
+end
+
+local function BestTrade(summary)
+    local best = nil
+    local trades = summary.trades or {}
+    for i = 1, #trades do
+        local trade = trades[i]
+        if trade.copper > 0 and (not best or trade.copper > best.copper) then
+            best = trade
+        end
+    end
+    return best
+end
+
+function UI:SaveWidgetPosition()
+    local db = ns.db
+    local widget = self.widget
+    if not db or not widget then
+        return
+    end
+    local point, _, relPoint, x, y = widget:GetPoint(1)
+    if not point then
+        return
+    end
+    db.widgetPoint = point
+    db.widgetRelPoint = relPoint
+    db.widgetX = x
+    db.widgetY = y
+end
+
+function UI:RestoreWidgetPosition()
+    local db = ns.db
+    local widget = self.widget
+    if not widget then
+        return
+    end
+    widget:ClearAllPoints()
+    if db and db.widgetPoint then
+        widget:SetPoint(db.widgetPoint, UIParent, db.widgetRelPoint or db.widgetPoint, db.widgetX or 0, db.widgetY or 0)
+    else
+        widget:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    end
+end
+
+function UI:RefreshWidget()
+    if not self.frame or not self.miniNet or not ns.db or not ns.db.collapsed then
+        return
+    end
+    local summary = ns:SessionSummary()
+    local r, g, b, mood = SessionTone(summary.net)
+    self.miniNet:SetText(SignedMoney(summary.net))
+    self.miniNet:SetTextColor(r, g, b)
+    if summary.played >= 60 then
+        self.miniRate:SetText(SignedMoney(summary.perHour) .. " / hour")
+    else
+        self.miniRate:SetText("Gold / hour after 1 min")
+    end
+    self.miniRate:SetTextColor(r, g, b)
+    self.miniMood:SetText(mood .. "  ·  " .. PlayedText(summary.played))
+    self.miniMood:SetTextColor(r, g, b)
+    if summary.net < 0 then
+        self.frame:SetBackdropBorderColor(0.82, 0.30, 0.24, 1)
+    elseif summary.net > 0 then
+        self.frame:SetBackdropBorderColor(0.42, 0.72, 0.38, 1)
+    else
+        self.frame:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+    end
+end
+
+function UI:StartWidgetTicker()
+    if self.widgetTicking then
+        return
+    end
+    self.widgetTicking = true
+    local function tick()
+        if not UI.frame or not UI.frame:IsShown() or not ns.db or not ns.db.collapsed then
+            UI.widgetTicking = false
+            return
+        end
+        UI:RefreshWidget()
+        C_Timer.After(1, tick)
+    end
+    C_Timer.After(1, tick)
+end
+
+function UI:ApplyCollapsed()
+    local frame = self.frame
+    if not frame then
+        return
+    end
+    local collapsed = ns.db and ns.db.collapsed
+    local body = {
+        self.identity,
+        self.professions,
+        self.sessionBar,
+        self.farmTab,
+        self.sessionTab,
+        self.ahfTab,
+        self.hero,
+        self.ledger,
+        self.flipPage,
+        self.sessionPage,
+        self.status,
+        self.scanBtn,
+    }
+    if collapsed then
+        frame:SetHeight(68)
+        frame:SetBackdropColor(0.055, 0.048, 0.038, 0.34)
+        if self.banner then
+            self.banner:SetHeight(66)
+            self.banner:SetColorTexture(0.09, 0.07, 0.045, 0.28)
+        end
+        if self.subtitle then
+            self.subtitle:Hide()
+        end
+        if self.miniNet then
+            self.miniNet:Show()
+            self.miniRate:Show()
+            self.miniMood:Show()
+        end
+        if self.minimize then
+            self.minimize:SetNormalAtlas("ui-questtrackerbutton-expand-all")
+            self.minimize:SetPushedAtlas("ui-questtrackerbutton-expand-all-pressed")
+        end
+        for i = 1, #body do
+            if body[i] then
+                body[i]:Hide()
+            end
+        end
+        local rows = self.rows or {}
+        for i = 1, #rows do
+            rows[i]:Hide()
+        end
+        self:RefreshWidget()
+    else
+        frame:SetSize(WIDTH, HEIGHT)
+        frame:SetBackdropColor(0.055, 0.048, 0.038, 0.97)
+        frame:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+        if self.banner then
+            self.banner:SetHeight(66)
+            self.banner:SetColorTexture(0.09, 0.07, 0.045, 1)
+        end
+        if self.subtitle then
+            self.subtitle:Show()
+        end
+        if self.miniNet then
+            self.miniNet:Hide()
+            self.miniRate:Hide()
+            self.miniMood:Hide()
+        end
+        if self.minimize then
+            self.minimize:SetNormalAtlas("ui-questtrackerbutton-collapse-all")
+            self.minimize:SetPushedAtlas("ui-questtrackerbutton-collapse-all-pressed")
+        end
+        if self.identity then
+            self.identity:Show()
+        end
+        if self.professions then
+            self.professions:Show()
+        end
+        if self.sessionBar then
+            self.sessionBar:Show()
+        end
+        if self.farmTab then
+            self.farmTab:Show()
+            self.sessionTab:Show()
+            self.ahfTab:Show()
+        end
+        if self.status then
+            self.status:Show()
+        end
+        if self.scanBtn then
+            self.scanBtn:Show()
+        end
+        self:ApplyTab()
+    end
+end
+
+function UI:CreateWidget()
+    if self.widget then
+        return
+    end
+
+    local widget = CreateFrame("Button", "GildSessionWidget", UIParent, "BackdropTemplate")
+    widget:SetSize(300, 96)
+    widget:SetFrameStrata("HIGH")
+    widget:SetClampedToScreen(true)
+    widget:SetMovable(true)
+    widget:EnableMouse(true)
+    widget:RegisterForClicks("LeftButtonUp")
+    widget:RegisterForDrag("LeftButton")
+    PaintBackdrop(widget, 0.055, 0.048, 0.038, 0.97)
+
+    local shine = widget:CreateTexture(nil, "ARTWORK")
+    shine:SetPoint("TOPLEFT", 1, -1)
+    shine:SetPoint("TOPRIGHT", -1, -1)
+    shine:SetHeight(14)
+    shine:SetColorTexture(1, 0.84, 0.42, 0.08)
+
+    local accent = widget:CreateTexture(nil, "ARTWORK")
+    accent:SetPoint("BOTTOMLEFT", 8, 1)
+    accent:SetPoint("BOTTOMRIGHT", -8, 1)
+    accent:SetHeight(2)
+    accent:SetColorTexture(0.83, 0.69, 0.35, 1)
+    widget.accent = accent
+
+    local ring = widget:CreateTexture(nil, "OVERLAY")
+    ring:SetSize(40, 40)
+    ring:SetPoint("LEFT", 10, 2)
+    ring:SetAtlas("communities-ring-gold")
+
+    local icon = widget:CreateTexture(nil, "OVERLAY", nil, 1)
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", ring, "CENTER")
+    icon:SetAtlas("coin-gold-20x20")
+
+    local kicker = MakeFont(widget, "GameFontNormalSmall")
+    kicker:SetPoint("TOPLEFT", 58, -10)
+    kicker:SetText("SESSION")
+    kicker:SetTextColor(0.83, 0.69, 0.35)
+
+    local mood = MakeFont(widget, "GameFontNormalSmall")
+    mood:SetPoint("TOPRIGHT", -36, -10)
+    mood:SetJustifyH("RIGHT")
+    widget.mood = mood
+
+    local net = MakeFont(widget, "GameFontNormalLarge", 18)
+    net:SetPoint("TOPLEFT", 58, -26)
+    net:SetPoint("RIGHT", -12, 0)
+    net:SetJustifyH("LEFT")
+    net:SetWordWrap(false)
+    widget.net = net
+
+    local rate = MakeFont(widget, "GameFontNormalSmall")
+    rate:SetPoint("TOPLEFT", 58, -50)
+    rate:SetPoint("RIGHT", -12, 0)
+    rate:SetJustifyH("LEFT")
+    rate:SetWordWrap(false)
+    widget.rate = rate
+
+    local best = MakeFont(widget, "GameFontDisableSmall")
+    best:SetPoint("BOTTOMLEFT", 58, 12)
+    best:SetPoint("RIGHT", -48, 12)
+    best:SetJustifyH("LEFT")
+    best:SetWordWrap(false)
+    best:SetTextColor(0.78, 0.74, 0.62)
+    widget.best = best
+
+    local played = MakeFont(widget, "GameFontDisableSmall")
+    played:SetPoint("BOTTOMRIGHT", -12, 12)
+    played:SetJustifyH("RIGHT")
+    widget.played = played
+
+    local expand = CreateFrame("Button", nil, widget)
+    expand:SetSize(18, 19)
+    expand:SetPoint("TOPRIGHT", -8, -8)
+    expand:SetNormalAtlas("ui-questtrackerbutton-expand-all")
+    expand:SetPushedAtlas("ui-questtrackerbutton-expand-all-pressed")
+    expand:SetHighlightAtlas("UI-Panel-MinimizeButton-Highlight")
+    expand:SetScript("OnClick", function()
+        UI:Expand()
+    end)
+    expand:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("Open Gold Farm")
+        GameTooltip:Show()
+    end)
+    expand:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    widget:SetScript("OnMouseDown", function(self)
+        self.dragging = false
+    end)
+    widget:SetScript("OnDragStart", function(self)
+        if InCombat() then
+            return
+        end
+        self.dragging = true
+        self:StartMoving()
+    end)
+    widget:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        UI:SaveWidgetPosition()
+    end)
+    widget:SetScript("OnClick", function(self)
+        if self.dragging then
+            self.dragging = false
+            return
+        end
+        UI:Expand()
+    end)
+    widget:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Session gold", 0.93, 0.82, 0.48)
+        GameTooltip:AddLine("Click to open Gold Farm. Drag to move.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    widget:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    self.widget = widget
+    self:RestoreWidgetPosition()
+    widget:Hide()
+end
+
+function UI:Collapse()
+    self:Create()
+    if ns.db then
+        ns.db.collapsed = true
+    end
+    if self.widget then
+        self.widget:Hide()
+    end
+    if self.coin then
+        self.coin:Hide()
+    end
+    self:Refresh()
+    self.frame:Show()
+    self:ApplyCollapsed()
+    self:StartWidgetTicker()
+end
+
+function UI:Expand()
+    if ns.db then
+        ns.db.collapsed = false
+    end
+    self:Show()
 end
 
 function UI:Toggle()
     self:Create()
+    if self.frame:IsShown() and ns.db and ns.db.collapsed then
+        self:Expand()
+        return
+    end
     if self.frame:IsShown() then
         self.frame:Hide()
     else
-        self:Refresh()
-        self.frame:Show()
+        self:Show()
     end
 end
 
 function UI:Show()
     self:Create()
+    if ns.db then
+        ns.db.collapsed = false
+    end
+    if self.widget then
+        self.widget:Hide()
+    end
     self:Refresh()
     self.frame:Show()
+    self:ApplyCollapsed()
+    self:ShowCoin()
 end
