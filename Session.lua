@@ -85,7 +85,7 @@ local function LearnSubclasses()
         expected = expected + 1
         C_Item.RequestLoadItemDataByID(itemID)
         local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
-        if classID and subClassID then
+        if classID ~= nil and subClassID ~= nil then
             local key = SubclassKey(classID, subClassID)
             votes[key] = votes[key] or {}
             votes[key][trade] = true
@@ -114,10 +114,17 @@ local function TradeFor(itemID)
     if mapped then
         return mapped
     end
+    if ns.FISH_CATCH and ns.FISH_CATCH[itemID] then
+        return "fishing"
+    end
+    LearnSubclasses()
+    if not subclassReady then
+        return "loot"
+    end
     local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
-    if classID and subClassID then
-        local trade = LearnSubclasses()[SubclassKey(classID, subClassID)]
-        if trade then
+    if classID ~= nil and subClassID ~= nil then
+        local trade = subclassTrade[SubclassKey(classID, subClassID)]
+        if trade and trade ~= "fishing" then
             return trade
         end
     end

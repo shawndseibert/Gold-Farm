@@ -30,6 +30,7 @@ $files = @(
     "Prices.lua",
     "Market.lua",
     "Ledger.lua",
+    "Fish.lua",
     "Session.lua",
     "Advisor.lua",
     "UI.lua",
