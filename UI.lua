@@ -846,6 +846,61 @@ function UI:Create()
         sessionLines[i] = { label = label, value = value }
     end
 
+    local pickupHead = MakeFont(sessionPage, "GameFontNormalSmall")
+    pickupHead:SetPoint("TOPLEFT", 16, -642)
+    pickupHead:SetText("BEST PICKUPS")
+    pickupHead:SetTextColor(0.83, 0.69, 0.35)
+
+    local pickupEmpty = MakeFont(sessionPage, "GameFontDisableSmall")
+    pickupEmpty:SetPoint("TOPLEFT", 16, -668)
+    pickupEmpty:SetPoint("TOPRIGHT", -16, -668)
+    pickupEmpty:SetJustifyH("LEFT")
+    pickupEmpty:SetText("Loot an item to see which pickups added the most projected gold.")
+    pickupEmpty:SetTextColor(0.62, 0.58, 0.48)
+
+    local pickupRows = {}
+    for i = 1, 3 do
+        local row = CreateFrame("Frame", nil, sessionPage, "BackdropTemplate")
+        row:SetHeight(40)
+        row:SetPoint("TOPLEFT", 16, -664 - ((i - 1) * 44))
+        row:SetPoint("TOPRIGHT", -16, -664 - ((i - 1) * 44))
+        PaintBackdrop(row, 0.09, 0.078, 0.055, 0.92)
+        row:SetBackdropBorderColor(0.28, 0.23, 0.14, 0.8)
+        EnableDrag(row, frame)
+
+        local rank = MakeFont(row, "GameFontNormal")
+        rank:SetPoint("LEFT", 8, 0)
+        rank:SetWidth(16)
+        rank:SetJustifyH("CENTER")
+        rank:SetText(tostring(i))
+        rank:SetTextColor(0.96, 0.84, 0.42)
+        row.rank = rank
+
+        local icon = MakeItemButton(row, 28)
+        icon:SetPoint("LEFT", 28, 0)
+        row.icon = icon
+
+        local name = MakeFont(row, "GameFontHighlightSmall")
+        name:SetPoint("LEFT", 62, 7)
+        name:SetPoint("RIGHT", -118, 7)
+        name:SetJustifyH("LEFT")
+        name:SetWordWrap(false)
+        row.name = name
+
+        local qty = MakeFont(row, "GameFontDisableSmall")
+        qty:SetPoint("LEFT", 62, -8)
+        qty:SetJustifyH("LEFT")
+        row.qty = qty
+
+        local value = MakeFont(row, "GameFontNormalSmall")
+        value:SetPoint("RIGHT", -10, 0)
+        value:SetJustifyH("RIGHT")
+        value:SetTextColor(0.93, 0.82, 0.48)
+        row.value = value
+
+        pickupRows[i] = row
+    end
+
     self.frame = frame
     self.banner = banner
     self.bannerLine = bannerLine
@@ -875,6 +930,8 @@ function UI:Create()
     self.haulCard = haulCard
     self.tradeRows = tradeRows
     self.sessionLines = sessionLines
+    self.pickupEmpty = pickupEmpty
+    self.pickupRows = pickupRows
     self.hero = hero
     self.ledger = ledger
     self.flipPage = flipPage
@@ -1234,6 +1291,26 @@ function UI:RefreshSession()
             else
                 slot.value:SetTextColor(0.86, 0.84, 0.76)
             end
+        end
+    end
+
+    local top = summary.top or {}
+    if self.pickupEmpty then
+        self.pickupEmpty:SetShown(#top == 0)
+    end
+    local pickupRows = self.pickupRows or {}
+    for i = 1, #pickupRows do
+        local row = pickupRows[i]
+        local pick = top[i]
+        if pick then
+            local itemName = C_Item.GetItemInfo(pick.id)
+            row.name:SetText(itemName or "Loading item")
+            row.qty:SetText(pick.qty .. " picked up")
+            row.value:SetText(ns:MoneyText(pick.copper))
+            SetItemButton(row.icon, pick.id)
+            row:Show()
+        else
+            row:Hide()
         end
     end
     self:RefreshSessionBar()

@@ -247,14 +247,33 @@ function ns:SessionSummary()
     end
 
     local haul = 0
+    local picks = {}
     for itemID, row in pairs(session.loot or {}) do
         local tradeKey = TradeFor(itemID)
         row.trade = tradeKey
         local trade = trades[tradeKey] or trades.loot
-        local value = (row.qty or 0) * UnitValue(itemID)
-        trade.qty = trade.qty + (row.qty or 0)
+        local qty = row.qty or 0
+        local unit = UnitValue(itemID)
+        local value = qty * unit
+        trade.qty = trade.qty + qty
         trade.copper = trade.copper + value
         haul = haul + value
+        if qty > 0 then
+            picks[#picks + 1] = { id = itemID, qty = qty, copper = value, unit = unit }
+        end
+    end
+    table.sort(picks, function(a, b)
+        if a.copper ~= b.copper then
+            return a.copper > b.copper
+        end
+        if a.qty ~= b.qty then
+            return a.qty > b.qty
+        end
+        return a.id < b.id
+    end)
+    local top = {}
+    for i = 1, math.min(3, #picks) do
+        top[i] = picks[i]
     end
 
     local coin = session.coin or 0
@@ -301,6 +320,7 @@ function ns:SessionSummary()
         perHour = perHour,
         cash = cash,
         trades = rows,
+        top = top,
     }
 end
 
