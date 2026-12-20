@@ -2,7 +2,7 @@
 ## Title: Gold Farm
 ## Notes: Personal gold-per-hour advisor for WoW Forever.
 ## Author: Shawn
-## Version: 0.1.16
+## Version: 0.1.17
 ## SavedVariables: GildDB
 ## IconTexture: 133784
 ## OptionalDeps: OneForAll

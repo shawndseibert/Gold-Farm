@@ -200,7 +200,7 @@ function UI:Create()
     frame:SetClipsChildren(true)
     EnableDrag(frame, frame)
     PaintBackdrop(frame, 0.055, 0.048, 0.038, 0.97)
-    tinsert(UISpecialFrames, "GildFrame")
+    -- Gold Farm stays on screen. Escape does not dismiss the collapsed banner.
 
     local banner = frame:CreateTexture(nil, "ARTWORK")
     banner:SetPoint("TOPLEFT", 1, -1)
@@ -243,13 +243,16 @@ function UI:Create()
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -8, -8)
     close:SetScript("OnClick", function()
-        if ns.db then
-            ns.db.collapsed = false
+        if ns.db and ns.db.collapsed then
+            ns.db.shown = false
+            if UI.widget then
+                UI.widget:Hide()
+            end
+            frame:Hide()
+            UI:ShowCoin()
+            return
         end
-        if UI.widget then
-            UI.widget:Hide()
-        end
-        frame:Hide()
+        UI:Collapse()
     end)
 
     local minimize = CreateFrame("Button", nil, frame)
@@ -276,7 +279,7 @@ function UI:Create()
     end)
     close:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Close")
+        GameTooltip:SetText(ns.db and ns.db.collapsed and "Hide" or "Collapse")
         GameTooltip:Show()
     end)
     close:SetScript("OnLeave", function()
@@ -284,15 +287,15 @@ function UI:Create()
     end)
 
     local identity = MakeFont(frame, "GameFontHighlightSmall")
-    identity:SetPoint("TOPLEFT", 18, -74)
-    identity:SetPoint("TOPRIGHT", -18, -74)
+    identity:SetPoint("TOPLEFT", 18, -76)
+    identity:SetPoint("TOPRIGHT", -18, -76)
     identity:SetJustifyH("LEFT")
     identity:SetWordWrap(false)
     identity:SetTextColor(0.78, 0.76, 0.70)
 
     local professions = MakeFont(frame, "GameFontDisableSmall")
-    professions:SetPoint("TOPLEFT", 18, -90)
-    professions:SetPoint("TOPRIGHT", -18, -90)
+    professions:SetPoint("TOPLEFT", 18, -94)
+    professions:SetPoint("TOPRIGHT", -18, -94)
     professions:SetJustifyH("LEFT")
     professions:SetWordWrap(false)
     professions:SetTextColor(0.62, 0.58, 0.48)
@@ -313,7 +316,7 @@ function UI:Create()
         self:SetBackdropBorderColor(0.93, 0.78, 0.38, 1)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Session gold")
-        GameTooltip:AddLine("Projected gain for this play stretch, after spends.", 1, 1, 1, true)
+        GameTooltip:AddLine("Projected session gold, including unsold loot. Cash gained is the purse change.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     sessionBar:SetScript("OnLeave", function(self)
@@ -323,7 +326,7 @@ function UI:Create()
 
     local sessionKicker = MakeFont(sessionBar, "GameFontNormalSmall")
     sessionKicker:SetPoint("TOPLEFT", 10, -6)
-    sessionKicker:SetText("SESSION")
+    sessionKicker:SetText("PROJECTED")
     sessionKicker:SetTextColor(0.83, 0.69, 0.35)
 
     local sessionNet = MakeFont(sessionBar, "GameFontNormalLarge", 16)
@@ -719,93 +722,132 @@ function UI:Create()
     sessionPage:SetPoint("TOPRIGHT", -14, -PAGE_TOP)
     sessionPage:SetPoint("BOTTOMLEFT", 14, 42)
     sessionPage:SetPoint("BOTTOMRIGHT", -14, 42)
-    PaintBackdrop(sessionPage, 0.08, 0.07, 0.05, 0.96)
-    sessionPage:SetBackdropBorderColor(0.83, 0.69, 0.35, 0.85)
+    PaintBackdrop(sessionPage, 0.07, 0.06, 0.045, 0.97)
+    sessionPage:SetBackdropBorderColor(0.78, 0.62, 0.28, 0.9)
     EnableDrag(sessionPage, frame)
     sessionPage:Hide()
 
     local sessionTitle = MakeFont(sessionPage, "GameFontNormalSmall")
-    sessionTitle:SetPoint("TOPLEFT", 14, -12)
+    sessionTitle:SetPoint("TOPLEFT", 16, -14)
     sessionTitle:SetText("THIS SESSION")
     sessionTitle:SetTextColor(0.83, 0.69, 0.35)
 
-    local sessionVerdict = MakeFont(sessionPage, "GameFontNormalLarge", 18)
-    sessionVerdict:SetPoint("TOPLEFT", 14, -32)
-    sessionVerdict:SetPoint("RIGHT", -14, 0)
-    sessionVerdict:SetJustifyH("LEFT")
+    local sessionVerdict = MakeFont(sessionPage, "GameFontNormal", 15)
+    sessionVerdict:SetPoint("TOPRIGHT", -16, -13)
+    sessionVerdict:SetJustifyH("RIGHT")
 
-    local sessionBig = MakeFont(sessionPage, "GameFontNormalLarge", 22)
-    sessionBig:SetPoint("TOPLEFT", 14, -58)
+    local sessionBig = MakeFont(sessionPage, "GameFontNormalLarge", 24)
+    sessionBig:SetPoint("TOPLEFT", 16, -36)
     sessionBig:SetTextColor(0.96, 0.84, 0.42)
 
-    local sessionHour = MakeFont(sessionPage, "GameFontNormal")
-    sessionHour:SetPoint("TOPLEFT", 14, -88)
-    sessionHour:SetPoint("RIGHT", -14, 0)
+    local sessionHour = MakeFont(sessionPage, "GameFontHighlightSmall")
+    sessionHour:SetPoint("TOPLEFT", 16, -68)
+    sessionHour:SetPoint("RIGHT", -16, 0)
     sessionHour:SetJustifyH("LEFT")
     sessionHour:SetWordWrap(false)
-    sessionHour:SetTextColor(0.93, 0.82, 0.48)
+    sessionHour:SetTextColor(0.86, 0.80, 0.62)
+
+    local function MakeStatCard(parent, left)
+        local card = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+        card:SetHeight(52)
+        card:SetPoint("TOPLEFT", left, -96)
+        PaintBackdrop(card, 0.10, 0.085, 0.06, 0.98)
+        card:SetBackdropBorderColor(0.42, 0.34, 0.18, 0.9)
+        local label = MakeFont(card, "GameFontDisableSmall")
+        label:SetPoint("TOPLEFT", 10, -8)
+        label:SetTextColor(0.70, 0.64, 0.46)
+        local value = MakeFont(card, "GameFontNormal", 14)
+        value:SetPoint("BOTTOMLEFT", 10, 8)
+        value:SetPoint("RIGHT", -8, 0)
+        value:SetJustifyH("LEFT")
+        value:SetWordWrap(false)
+        card.label = label
+        card.value = value
+        return card
+    end
+
+    local cashCard = MakeStatCard(sessionPage, 16)
+    cashCard:SetPoint("RIGHT", sessionPage, "CENTER", -6, 0)
+    cashCard.label:SetText("CASH GAINED")
+    local haulCard = MakeStatCard(sessionPage, 16)
+    haulCard:ClearAllPoints()
+    haulCard:SetPoint("TOPLEFT", sessionPage, "CENTER", 6, -96)
+    haulCard:SetPoint("RIGHT", -16, 0)
+    haulCard.label:SetText("HAUL IN BAGS")
 
     local sessionNote = MakeFont(sessionPage, "GameFontDisableSmall")
-    sessionNote:SetPoint("TOPLEFT", 14, -112)
-    sessionNote:SetPoint("TOPRIGHT", -14, -112)
-    sessionNote:SetHeight(64)
+    sessionNote:SetPoint("TOPLEFT", 16, -158)
+    sessionNote:SetPoint("TOPRIGHT", -16, -158)
+    sessionNote:SetHeight(32)
     sessionNote:SetJustifyH("LEFT")
     sessionNote:SetJustifyV("TOP")
     sessionNote:SetWordWrap(true)
-    sessionNote:SetMaxLines(4)
+    sessionNote:SetMaxLines(2)
+    sessionNote:SetTextColor(0.62, 0.58, 0.48)
+
+    local tradeHead = MakeFont(sessionPage, "GameFontNormalSmall")
+    tradeHead:SetPoint("TOPLEFT", 16, -196)
+    tradeHead:SetText("TRADES")
+    tradeHead:SetTextColor(0.83, 0.69, 0.35)
 
     local tradeRows = {}
     for i = 1, 6 do
-        local row = CreateFrame("Frame", nil, sessionPage)
-        row:SetHeight(28)
-        row:SetPoint("TOPLEFT", 14, -188 - ((i - 1) * 32))
-        row:SetPoint("TOPRIGHT", -14, -188 - ((i - 1) * 32))
+        local row = CreateFrame("Frame", nil, sessionPage, "BackdropTemplate")
+        row:SetHeight(34)
+        row:SetPoint("TOPLEFT", 16, -216 - ((i - 1) * 38))
+        row:SetPoint("TOPRIGHT", -16, -216 - ((i - 1) * 38))
+        PaintBackdrop(row, 0.09, 0.078, 0.055, 0.92)
+        row:SetBackdropBorderColor(0.28, 0.23, 0.14, 0.8)
         EnableDrag(row, frame)
 
         local name = MakeFont(row, "GameFontHighlightSmall")
-        name:SetPoint("LEFT", 0, 6)
-        name:SetWidth(88)
+        name:SetPoint("LEFT", 10, 5)
+        name:SetWidth(92)
         name:SetJustifyH("LEFT")
         row.name = name
 
         local qty = MakeFont(row, "GameFontDisableSmall")
-        qty:SetPoint("LEFT", 90, 6)
-        qty:SetWidth(54)
+        qty:SetPoint("LEFT", 104, 5)
+        qty:SetWidth(70)
         qty:SetJustifyH("LEFT")
         row.qty = qty
 
         local value = MakeFont(row, "GameFontNormalSmall")
-        value:SetPoint("RIGHT", 0, 6)
+        value:SetPoint("RIGHT", -10, 5)
         value:SetJustifyH("RIGHT")
         value:SetTextColor(0.93, 0.82, 0.48)
         row.value = value
 
         local track = row:CreateTexture(nil, "ARTWORK")
-        track:SetHeight(4)
-        track:SetPoint("BOTTOMLEFT", 0, 2)
-        track:SetPoint("BOTTOMRIGHT", 0, 2)
-        track:SetColorTexture(0.22, 0.20, 0.16, 1)
+        track:SetHeight(3)
+        track:SetPoint("BOTTOMLEFT", 10, 6)
+        track:SetPoint("BOTTOMRIGHT", -10, 6)
+        track:SetColorTexture(0.20, 0.17, 0.12, 1)
         row.track = track
 
         local fill = row:CreateTexture(nil, "OVERLAY")
-        fill:SetHeight(4)
-        fill:SetPoint("BOTTOMLEFT", 0, 2)
+        fill:SetHeight(3)
+        fill:SetPoint("BOTTOMLEFT", 10, 6)
         fill:SetColorTexture(0.83, 0.69, 0.35, 1)
         row.fill = fill
 
         tradeRows[i] = row
     end
 
+    local ledgerHead = MakeFont(sessionPage, "GameFontNormalSmall")
+    ledgerHead:SetPoint("TOPLEFT", 16, -452)
+    ledgerHead:SetText("LEDGER")
+    ledgerHead:SetTextColor(0.83, 0.69, 0.35)
+
     local sessionLines = {}
     for i = 1, 8 do
         local label = MakeFont(sessionPage, "GameFontDisableSmall")
-        label:SetPoint("TOPLEFT", 14, -392 - ((i - 1) * 18))
-        label:SetWidth(150)
+        label:SetPoint("TOPLEFT", 16, -474 - ((i - 1) * 20))
+        label:SetWidth(168)
         label:SetJustifyH("LEFT")
         local value = MakeFont(sessionPage, "GameFontHighlightSmall")
-        value:SetPoint("TOPLEFT", 170, -392 - ((i - 1) * 18))
-        value:SetPoint("RIGHT", -14, 0)
-        value:SetJustifyH("LEFT")
+        value:SetPoint("TOPRIGHT", -16, -474 - ((i - 1) * 20))
+        value:SetJustifyH("RIGHT")
         sessionLines[i] = { label = label, value = value }
     end
 
@@ -833,6 +875,8 @@ function UI:Create()
     self.sessionBig = sessionBig
     self.sessionHour = sessionHour
     self.sessionNote = sessionNote
+    self.cashCard = cashCard
+    self.haulCard = haulCard
     self.tradeRows = tradeRows
     self.sessionLines = sessionLines
     self.hero = hero
@@ -1115,22 +1159,31 @@ function UI:RefreshSession()
     local summary = ns:SessionSummary()
     local r, g, b, mood = SessionTone(summary.net)
     if summary.net > 0 then
-        self.sessionVerdict:SetText("This session is paying.")
+        self.sessionVerdict:SetText("Ahead")
     elseif summary.net < 0 then
-        self.sessionVerdict:SetText("This session is in the hole.")
+        self.sessionVerdict:SetText("Behind")
     else
-        self.sessionVerdict:SetText("Nothing gained or lost yet.")
+        self.sessionVerdict:SetText("Even")
     end
     self.sessionVerdict:SetTextColor(r, g, b)
     self.sessionBig:SetText(SignedMoney(summary.net))
     self.sessionBig:SetTextColor(r, g, b)
     if summary.played >= 60 then
-        self.sessionHour:SetText(SignedMoney(summary.perHour) .. " per hour   ·   " .. PlayedText(summary.played) .. " played")
+        self.sessionHour:SetText("Projected  ·  " .. SignedMoney(summary.perHour) .. " / hour  ·  " .. PlayedText(summary.played))
     else
-        self.sessionHour:SetText("Gold per hour shows after one minute.   ·   " .. PlayedText(summary.played) .. " played")
+        self.sessionHour:SetText("Projected  ·  gold / hour after 1 min  ·  " .. PlayedText(summary.played))
     end
-    self.sessionHour:SetTextColor(r, g, b)
-    self.sessionNote:SetText("Haul is priced at the sell-soon auction price after the 5% cut, or vendor price if the last scan has none. Spends are repairs, buys, and auction fees. The session resets after 4 hours logged out. Farm ranking does not use this.")
+    self.sessionHour:SetTextColor(0.86, 0.80, 0.62)
+    if self.cashCard then
+        local cr, cg, cb = SessionTone(summary.cash)
+        self.cashCard.value:SetText(SignedMoney(summary.cash))
+        self.cashCard.value:SetTextColor(cr, cg, cb)
+    end
+    if self.haulCard then
+        self.haulCard.value:SetText(ns:MoneyText(summary.haul))
+        self.haulCard.value:SetTextColor(0.93, 0.82, 0.48)
+    end
+    self.sessionNote:SetText("Projected gold prices unsold loot at the sell-soon auction price after the 5% cut. Cash gained is the change in your purse.")
 
     local peak = 1
     for i = 1, #summary.trades do
@@ -1146,7 +1199,8 @@ function UI:RefreshSession()
             row.name:SetText(trade.label)
             row.qty:SetText(trade.qty > 0 and (trade.qty .. " items") or "none yet")
             row.value:SetText(ns:MoneyText(trade.copper))
-            local width = math.max(4, math.floor(380 * (trade.copper / peak)))
+            local trackWidth = math.max(40, (row:GetWidth() or 380) - 20)
+            local width = math.max(4, math.floor(trackWidth * (trade.copper / peak)))
             if trade.copper <= 0 then
                 width = 4
                 row.fill:SetColorTexture(0.32, 0.28, 0.22, 1)
@@ -1161,14 +1215,14 @@ function UI:RefreshSession()
     end
 
     local lines = {
-        { "Haul, projected", ns:MoneyText(summary.haul) },
         { "Coin looted", ns:MoneyText(summary.coin) },
         { "Quest gold", ns:MoneyText(summary.quest) },
         { "Other gold in", ns:MoneyText(summary.other) },
         { "Repairs", "-" .. ns:MoneyText(summary.repair) },
-        { "Buys", "-" .. ns:MoneyText(summary.buy + summary.ahBuy) },
+        { "Vendor buys", "-" .. ns:MoneyText(summary.buy) },
+        { "Auction buys", "-" .. ns:MoneyText(summary.ahBuy) },
         { "Auction fees", "-" .. ns:MoneyText(summary.ahFee) },
-        { "Cash vs session start", SignedMoney(summary.cash) },
+        { "Cash gained", SignedMoney(summary.cash) },
     }
     for i = 1, #(self.sessionLines or {}) do
         local slot = self.sessionLines[i]
@@ -1176,7 +1230,7 @@ function UI:RefreshSession()
         if line then
             slot.label:SetText(line[1])
             slot.value:SetText(line[2])
-            if i >= 5 and i <= 7 then
+            if i >= 4 and i <= 7 then
                 slot.value:SetTextColor(0.92, 0.48, 0.40)
             elseif i == 8 then
                 local cr, cg, cb = SessionTone(summary.cash)
@@ -1198,7 +1252,7 @@ function UI:Refresh()
     local profText = {}
     for i = 1, #profile.professions do
         local p = profile.professions[i]
-        profText[#profText + 1] = string.format("%s %d", p.name, p.rank)
+        profText[#profText + 1] = string.format("%s %d", p.name, p.skill or p.rank)
     end
 
     self.identity:SetText(string.format(
@@ -1806,6 +1860,7 @@ function UI:Collapse()
     self:Create()
     if ns.db then
         ns.db.collapsed = true
+        ns.db.shown = true
     end
     if self.widget then
         self.widget:Hide()
@@ -1834,6 +1889,10 @@ function UI:Toggle()
     end
     if self.frame:IsShown() then
         self.frame:Hide()
+        if ns.db then
+            ns.db.shown = false
+        end
+        self:ShowCoin()
     else
         self:Show()
     end
@@ -1843,6 +1902,7 @@ function UI:Show()
     self:Create()
     if ns.db then
         ns.db.collapsed = false
+        ns.db.shown = true
     end
     if self.widget then
         self.widget:Hide()
@@ -1850,5 +1910,18 @@ function UI:Show()
     self:Refresh()
     self.frame:Show()
     self:ApplyCollapsed()
+    self:ShowCoin()
+end
+
+function UI:RestoreOnLogin()
+    self:Create()
+    if ns.db and ns.db.collapsed then
+        self:Collapse()
+        return
+    end
+    if ns.db and ns.db.shown then
+        self:Show()
+        return
+    end
     self:ShowCoin()
 end

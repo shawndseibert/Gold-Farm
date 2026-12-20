@@ -14,6 +14,7 @@ local defaults = {
     npcTypes = {},
     session = {},
     collapsed = false,
+    shown = false,
 }
 
 local function ApplyDefaults(target, source)
@@ -77,10 +78,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns:StartSession()
     ns:DropNames()
     if ns.db.enabled then
-        ns.UI:ShowCoin()
-        if ns.db.collapsed then
-            ns.UI:Collapse()
-        end
+        ns.UI:RestoreOnLogin()
         ns:ShowLauncher()
         ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house starts a scan.")
     end

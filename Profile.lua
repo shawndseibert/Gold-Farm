@@ -5,13 +5,17 @@ local function ProfessionFromIndex(index)
     if not index then
         return nil
     end
-    local name, _, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
+    local name, _, rank, maxRank, _, _, skillLine, rankModifier = GetProfessionInfo(index)
     if not name then
         return nil
     end
+    rank = rank or 0
+    rankModifier = rankModifier or 0
     return {
         name = name,
-        rank = rank or 0,
+        rank = rank,
+        modifier = rankModifier,
+        skill = rank + rankModifier,
         maxRank = maxRank or 0,
         skillLine = skillLine,
     }
@@ -59,7 +63,7 @@ function ns:ReadProfile()
     end
     local fish = ProfessionFromIndex(fishing)
     local cook = ProfessionFromIndex(cooking)
-    profile.fishingRank = fish and fish.rank or 0
+    profile.fishingRank = fish and (fish.skill or fish.rank) or 0
     if fish then
         profile.professions[#profile.professions + 1] = fish
     end
@@ -141,7 +145,7 @@ function ns:ProfessionRank(skillLine)
     for i = 1, #profile.professions do
         local prof = profile.professions[i]
         if prof.skillLine == skillLine then
-            return prof.rank or 0
+            return prof.skill or prof.rank or 0
         end
     end
     return 0
@@ -152,7 +156,7 @@ function ns:ProfessionRankByName(name)
     for i = 1, #profile.professions do
         local prof = profile.professions[i]
         if prof.name == name then
-            return prof.rank or 0
+            return prof.skill or prof.rank or 0
         end
     end
     return 0

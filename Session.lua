@@ -79,8 +79,11 @@ local function LearnSubclasses()
     end
     local votes = {}
     local learned = 0
+    local expected = 0
     local map = BuildTradeMap()
     for itemID, trade in pairs(map) do
+        expected = expected + 1
+        C_Item.RequestLoadItemDataByID(itemID)
         local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
         if classID and subClassID then
             local key = SubclassKey(classID, subClassID)
@@ -101,7 +104,8 @@ local function LearnSubclasses()
             subclassTrade[key] = only
         end
     end
-    subclassReady = learned > 0
+    -- A partial item cache used to mark learning done, so later fish and leather stayed Other loot.
+    subclassReady = expected > 0 and learned == expected
     return subclassTrade
 end
 
@@ -125,31 +129,34 @@ local function UnitValue(itemID)
     return copper or 0
 end
 
-local function SnapshotBags()
-    wipe(bagSnap)
-    for bag = 0, 5 do
+local function ForEachBagSlot(callback)
+    for bag = Enum.BagIndex.Backpack, Enum.BagIndex.ReagentBag do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID then
-                bagSnap[info.itemID] = (bagSnap[info.itemID] or 0) + (info.stackCount or 0)
-            end
+            callback(bag, slot)
         end
     end
+end
+
+local function SnapshotBags()
+    wipe(bagSnap)
+    ForEachBagSlot(function(bag, slot)
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info and info.itemID then
+            bagSnap[info.itemID] = (bagSnap[info.itemID] or 0) + (info.stackCount or 0)
+        end
+    end)
 end
 
 local function SoldSinceSnapshot()
     local sold = {}
     local now = {}
-    for bag = 0, 5 do
-        local slots = C_Container.GetContainerNumSlots(bag) or 0
-        for slot = 1, slots do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID then
-                now[info.itemID] = (now[info.itemID] or 0) + (info.stackCount or 0)
-            end
+    ForEachBagSlot(function(bag, slot)
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info and info.itemID then
+            now[info.itemID] = (now[info.itemID] or 0) + (info.stackCount or 0)
         end
-    end
+    end)
     for itemID, count in pairs(bagSnap) do
         local left = now[itemID] or 0
         if count > left then
@@ -398,7 +405,14 @@ function ns:OnSessionAuctionFee()
 end
 
 function ns:OnSessionItemInfo()
+    if not subclassReady then
+        subclassTrade = nil
+    end
     FlushPending()
+    local session = Session()
+    for itemID, row in pairs(session.loot or {}) do
+        row.trade = TradeFor(itemID)
+    end
 end
 
 function ns:SessionTradeOrder()
