@@ -20,9 +20,9 @@ WowUp lists a linked folder only when **Options**, **Application**, **Enable Sym
 
 ## Update with WowUp-CF
 
-WowUp updates an addon from a release source. `Package-WowUp.ps1` builds `dist\Gild-<version>-forever.zip`. Publish that zip on a GitHub release, then in WowUp use **Get Addons**, **Install from URL**, and paste the repository URL. Later versions show up under **Check Updates**.
+WowUp updates an addon from a release source. `Package-WowUp.ps1` builds `dist\Gild-<version>-forever.zip`. The public release lives at https://github.com/shawndseibert/Gold-Farm. In WowUp use **Get Addons**, **Install from URL**, and paste that repository URL. Later versions show up under **Check Updates**.
 
-Until a release exists, local testing uses the linked folder. Keep Gild ignored in WowUp so a later update check does not replace that link.
+Local testing still uses the linked folder. Keep that local copy ignored in WowUp so an update check does not replace the link.
 
 ## Use
 
