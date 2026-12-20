@@ -23,6 +23,8 @@ $files = @(
     "Gild.toc",
     "Gild_Forever.toc",
     "Gild_Camelot.toc",
+    "Logo.tga",
+    "Logo.png",
     "Catalog.lua",
     "Drops.lua",
     "Guide.lua",

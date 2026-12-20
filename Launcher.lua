@@ -5,7 +5,7 @@ local addonName, ns = ...
 
 ns.displayName = "Gold Farm"
 
-local ICON = 133784
+local ICON = "Interface\\AddOns\\Gild\\Logo"
 
 local function ShowTip(owner, anchor)
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")

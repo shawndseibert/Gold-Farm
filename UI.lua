@@ -2,6 +2,7 @@
 local _, ns = ...
 
 local WIDTH, HEIGHT = 440, 1064
+local LOGO = "Interface\\AddOns\\Gild\\Logo"
 local ROW_H = 48
 local ROW_TOP = 682
 local LEDGER_TOP = 850
@@ -220,18 +221,13 @@ function UI:Create()
     bannerLine:SetHeight(1)
     bannerLine:SetColorTexture(0.72, 0.52, 0.16, 0.85)
 
-    local ring = frame:CreateTexture(nil, "OVERLAY")
-    ring:SetSize(42, 42)
-    ring:SetPoint("TOPLEFT", 14, -12)
-    ring:SetAtlas("communities-ring-gold")
-
-    local icon = frame:CreateTexture(nil, "OVERLAY", nil, 1)
-    icon:SetSize(22, 22)
-    icon:SetPoint("CENTER", ring, "CENTER")
-    icon:SetAtlas("coin-gold-20x20")
+    local logo = frame:CreateTexture(nil, "OVERLAY")
+    logo:SetSize(42, 42)
+    logo:SetPoint("TOPLEFT", 14, -12)
+    logo:SetTexture(LOGO)
 
     local title = MakeFont(frame, "GameFontNormalLarge", 18)
-    title:SetPoint("TOPLEFT", ring, "TOPRIGHT", 8, -4)
+    title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -4)
     title:SetText("Gold Farm")
     title:SetTextColor(0.96, 0.84, 0.42)
 
@@ -853,6 +849,7 @@ function UI:Create()
     self.frame = frame
     self.banner = banner
     self.bannerLine = bannerLine
+    self.logo = logo
     self.title = title
     self.subtitle = subtitle
     self.close = close
@@ -1495,15 +1492,15 @@ function UI:CreateCoin()
     coin:RegisterForDrag("LeftButton")
 
     local icon = coin:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(28, 28)
+    icon:SetSize(32, 32)
     icon:SetPoint("CENTER")
-    icon:SetAtlas("coin-gold-20x20")
+    icon:SetTexture(LOGO)
     coin.icon = icon
 
     local highlight = coin:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetSize(32, 32)
+    highlight:SetSize(34, 34)
     highlight:SetPoint("CENTER")
-    highlight:SetAtlas("coin-gold-20x20")
+    highlight:SetTexture(LOGO)
     highlight:SetAlpha(0.35)
 
     coin:SetScript("OnMouseDown", function(self)
@@ -1663,7 +1660,12 @@ function UI:ApplyCollapsed()
         if self.subtitle then
             self.subtitle:Hide()
         end
-        if self.miniNet then
+        if self.title then
+            self.title:Hide()
+        end
+        if self.miniNet and self.logo then
+            self.miniNet:ClearAllPoints()
+            self.miniNet:SetPoint("LEFT", self.logo, "RIGHT", 8, 7)
             self.miniNet:Show()
             self.miniRate:Show()
             self.miniMood:Show()
@@ -1693,7 +1695,12 @@ function UI:ApplyCollapsed()
         if self.subtitle then
             self.subtitle:Show()
         end
+        if self.title then
+            self.title:Show()
+        end
         if self.miniNet then
+            self.miniNet:ClearAllPoints()
+            self.miniNet:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -3)
             self.miniNet:Hide()
             self.miniRate:Hide()
             self.miniMood:Hide()
@@ -1754,15 +1761,10 @@ function UI:CreateWidget()
     accent:SetColorTexture(0.83, 0.69, 0.35, 1)
     widget.accent = accent
 
-    local ring = widget:CreateTexture(nil, "OVERLAY")
-    ring:SetSize(40, 40)
-    ring:SetPoint("LEFT", 10, 2)
-    ring:SetAtlas("communities-ring-gold")
-
-    local icon = widget:CreateTexture(nil, "OVERLAY", nil, 1)
-    icon:SetSize(20, 20)
-    icon:SetPoint("CENTER", ring, "CENTER")
-    icon:SetAtlas("coin-gold-20x20")
+    local logo = widget:CreateTexture(nil, "OVERLAY")
+    logo:SetSize(40, 40)
+    logo:SetPoint("LEFT", 10, 2)
+    logo:SetTexture(LOGO)
 
     local kicker = MakeFont(widget, "GameFontNormalSmall")
     kicker:SetPoint("TOPLEFT", 58, -10)
