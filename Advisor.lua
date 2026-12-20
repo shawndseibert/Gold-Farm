@@ -74,7 +74,7 @@ local function ScoreEntry(entry, pace)
         local row = entry.items[i]
         local unit, unitSource = ns:NetAHPrice(row.id)
         local price = ns:ItemPrice(row.id)
-        local hourly = row.perHour * farmPace
+        local hourly = ns:HourlyYield(entry, row, farmPace)
         local speed = 1
         if unitSource == "ah" then
             speed = ns:SaleSpeed(price, hourly)

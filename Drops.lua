@@ -3,6 +3,9 @@
 -- id is the Questie NPC id. rate is the Questie drop chance when the local table has one.
 -- spawns is how many times the NPC appears in the farm zone.
 -- rank follows Questie: 1 elite, 2 rare elite, 3 boss, 4 rare. Missing rank means normal.
+-- rate and spawns on a drop item are the spawn-weighted Questie chance and farmable spawn count.
+-- nodes is the Questie object spawn count for that herb or vein in the farm zone.
+-- camps are cluster centers from those Questie spawn coordinates.
 local _, ns = ...
 
 ns.DROPS = {
@@ -12,13 +15,15 @@ ns.DROPS = {
             {
                 id = 2592,
                 name = "Wool Cloth",
+                rate = 43.8758,
+                spawns = 147,
                 npcs = {
                     { id = 2392, name = "Delia Verana", typeName = "Humanoid", rate = 60, spawns = 1 },
-                    { id = 2261, name = "Syndicate Watchman", typeName = "Humanoid", rate = 47.3784, spawns = 52 },
-                    { id = 2260, name = "Syndicate Rogue", typeName = "Humanoid", rate = 47.2389, spawns = 16 },
-                    { id = 2360, name = "Hillsbrad Farmhand", typeName = "Humanoid", rate = 45.9008, spawns = 23 },
-                    { id = 2268, name = "Hillsbrad Footman", typeName = "Humanoid", rate = 42.1508, spawns = 17 },
-                    { id = 2244, name = "Syndicate Shadow Mage", typeName = "Humanoid", rate = 40.6514, spawns = 26 },
+                    { id = 2261, name = "Syndicate Watchman", typeID = 7, rate = 47.3784, spawns = 52 },
+                    { id = 2260, name = "Syndicate Rogue", typeID = 7, rate = 47.2389, spawns = 16 },
+                    { id = 2360, name = "Hillsbrad Farmhand", typeID = 7, rate = 45.9008, spawns = 23 },
+                    { id = 2268, name = "Hillsbrad Footman", typeID = 7, rate = 42.1508, spawns = 17 },
+                    { id = 2244, name = "Syndicate Shadow Mage", typeID = 7, rate = 40.6514, spawns = 26 },
                     { id = 2264, name = "Hillsbrad Tailor", typeName = "Humanoid", rate = 38.9313, spawns = 2 },
                     { id = 2403, name = "Farmer Getz", typeName = "Humanoid", rate = 37.0424, spawns = 6 },
                     { id = 232, name = "Farmer Ray", typeName = "Humanoid", rate = 33.1052, spawns = 1 },
@@ -29,6 +34,12 @@ ns.DROPS = {
                 },
             },
         },
+        camps = {
+            { x = 79.2, y = 43.0, n = 78, name = "Syndicate Watchman" },
+            { x = 33.5, y = 40.1, n = 43, name = "Hillsbrad Farmhand" },
+            { x = 66.5, y = 47.9, n = 15, name = "Syndicate Rogue" },
+            { x = 34.2, y = 47.3, n = 5, name = "Hillsbrad Footman" },
+        },
     },
     ["cloth-silk"] = {
         source = "Dropped by",
@@ -36,9 +47,11 @@ ns.DROPS = {
             {
                 id = 4306,
                 name = "Silk Cloth",
+                rate = 55.378,
+                spawns = 272,
                 npcs = {
                     { id = 4677, name = "Doomwarder", typeName = "Demon", rate = 65.6302, spawns = 4 },
-                    { id = 11561, name = "Undead Ravager", typeName = "Undead", rate = 65.4231, spawns = 26 },
+                    { id = 11561, name = "Undead Ravager", typeID = 6, rate = 65.4231, spawns = 26 },
                     { id = 4659, name = "Maraudine Marauder", typeName = "Humanoid", rate = 65.3423, spawns = 2 },
                     { id = 5771, name = "Jugkar Grim'rod", typeName = "Humanoid", rate = 64.2431, spawns = 1 },
                     { id = 11686, name = "Ghostly Raider", typeName = "Undead", rate = 63.3661, spawns = 1 },
@@ -49,14 +62,14 @@ ns.DROPS = {
                     { id = 4656, name = "Maraudine Mauler", typeName = "Humanoid", rate = 61.1398, spawns = 13 },
                     { id = 11559, name = "Outcast Necromancer", typeName = "Humanoid", rate = 60.9562, spawns = 4 },
                     { id = 4657, name = "Maraudine Windchaser", typeName = "Humanoid", rate = 60.0627, spawns = 14 },
-                    { id = 4655, name = "Maraudine Wrangler", typeName = "Humanoid", rate = 59.9356, spawns = 15 },
+                    { id = 4655, name = "Maraudine Wrangler", typeID = 7, rate = 59.9356, spawns = 15 },
                     { id = 4652, name = "Gelkis Mauler", typeName = "Humanoid", rate = 59.7859, spawns = 7 },
-                    { id = 4663, name = "Burning Blade Augur", typeName = "Humanoid", rate = 59.2463, spawns = 23 },
+                    { id = 4663, name = "Burning Blade Augur", typeID = 7, rate = 59.2463, spawns = 23 },
                     { id = 6069, name = "Maraudine Khan Guard", typeName = "Humanoid", rate = 59.0229, spawns = 1 },
                     { id = 6070, name = "Maraudine Khan Advisor", typeName = "Humanoid", rate = 58.9416, spawns = 1 },
                     { id = 4651, name = "Gelkis Earthcaller", typeName = "Humanoid", rate = 58.7286, spawns = 14 },
-                    { id = 4649, name = "Gelkis Windchaser", typeName = "Humanoid", rate = 57.9787, spawns = 26 },
-                    { id = 4648, name = "Gelkis Stamper", typeName = "Humanoid", rate = 57.1234, spawns = 22 },
+                    { id = 4649, name = "Gelkis Windchaser", typeID = 7, rate = 57.9787, spawns = 26 },
+                    { id = 4648, name = "Gelkis Stamper", typeID = 7, rate = 57.1234, spawns = 22 },
                     { id = 4705, name = "Burning Blade Invoker", typeName = "Humanoid", rate = 56.2249, spawns = 6 },
                     { id = 4647, name = "Gelkis Scout", typeName = "Humanoid", rate = 55.8779, spawns = 8 },
                     { id = 4646, name = "Gelkis Outrunner", typeName = "Humanoid", rate = 55.6744, spawns = 7 },
@@ -75,6 +88,12 @@ ns.DROPS = {
                 },
             },
         },
+        camps = {
+            { x = 38.4, y = 92.2, n = 54, name = "Gelkis Stamper" },
+            { x = 31.5, y = 57.7, n = 40, name = "Maraudine Windchaser" },
+            { x = 36.7, y = 82.9, n = 36, name = "Gelkis Windchaser" },
+            { x = 63.2, y = 88.8, n = 30, name = "Undead Ravager" },
+        },
     },
     ["cloth-mageweave"] = {
         source = "Dropped by",
@@ -82,6 +101,8 @@ ns.DROPS = {
             {
                 id = 4338,
                 name = "Mageweave Cloth",
+                rate = 63.8567,
+                spawns = 129,
                 npcs = {
                     { id = 5471, name = "Dunemaul Ogre", typeName = "Humanoid", rate = 76.2028, spawns = 10 },
                     { id = 5473, name = "Dunemaul Ogre Mage", typeName = "Humanoid", rate = 74.7184, spawns = 7 },
@@ -103,6 +124,12 @@ ns.DROPS = {
                 },
             },
         },
+        camps = {
+            { x = 40.0, y = 54.5, n = 53, name = "Dunemaul Brute" },
+            { x = 40.6, y = 72.6, n = 20, name = "Dunemaul Ogre" },
+            { x = 53.4, y = 93.6, n = 18, name = "Treasure Hunting Buccaneer" },
+            { x = 47.0, y = 65.5, n = 16, name = "Dunemaul Warlock" },
+        },
     },
     ["cloth-runecloth"] = {
         source = "Dropped by",
@@ -110,6 +137,8 @@ ns.DROPS = {
             {
                 id = 14047,
                 name = "Runecloth",
+                rate = 58.2977,
+                spawns = 162,
                 npcs = {
                     { id = 11284, name = "Dark Shade", typeName = "Undead", rate = 76.6444, spawns = 1, rank = 1 },
                     { id = 11611, name = "Cavalier Durgen", typeName = "Humanoid", rate = 75.5874, spawns = 1 },
@@ -137,38 +166,11 @@ ns.DROPS = {
                 },
             },
         },
-    },
-    ["skin-wetlands-raptors"] = {
-        source = "Skinned or looted from",
-        items = {
-            {
-                id = 2319,
-                name = "Medium Leather",
-                npcs = {
-                    { id = 1018, name = "Highland Razormaw", spawns = 37 },
-                    { id = 1020, name = "Mottled Raptor", rate = 0.0897, spawns = 27 },
-                    { id = 1019, name = "Elder Razormaw", rate = 1.7857, spawns = 22 },
-                    { id = 1017, name = "Highland Scytheclaw", rate = 0.1026, spawns = 20 },
-                    { id = 1021, name = "Mottled Screecher", rate = 0.1379, spawns = 16 },
-                    { id = 1022, name = "Mottled Scytheclaw", rate = 0.1474, spawns = 14 },
-                    { id = 1023, name = "Mottled Razormaw", rate = 0.1863, spawns = 9 },
-                },
-            },
-            {
-                id = 3685,
-                name = "Raptor Egg",
-                npcs = {
-                    { id = 1018, name = "Highland Razormaw", spawns = 37 },
-                    { id = 1020, name = "Mottled Raptor", spawns = 27 },
-                    { id = 1015, name = "Highland Raptor", spawns = 22 },
-                    { id = 1019, name = "Elder Razormaw", spawns = 22 },
-                    { id = 1017, name = "Highland Scytheclaw", spawns = 20 },
-                    { id = 1016, name = "Highland Lashtail", spawns = 18 },
-                    { id = 1021, name = "Mottled Screecher", spawns = 16 },
-                    { id = 1022, name = "Mottled Scytheclaw", spawns = 14 },
-                    { id = 1023, name = "Mottled Razormaw", spawns = 9 },
-                },
-            },
+        camps = {
+            { x = 43.8, y = 15.7, n = 36, name = "Scarlet Sentinel" },
+            { x = 43.0, y = 54.2, n = 31, name = "Festering Ghoul" },
+            { x = 44.2, y = 69.4, n = 20, name = "Fallen Hero" },
+            { x = 53.9, y = 66.1, n = 16, name = "Fallen Hero" },
         },
     },
     ["skin-heavy"] = {
@@ -184,25 +186,25 @@ ns.DROPS = {
                     { id = 1511, name = "Enraged Silverback Gorilla", typeName = "Beast", rate = 1.038, spawns = 1 },
                     { id = 976, name = "Kurzen War Tiger", typeID = 1, rate = 0.8313, spawns = 2 },
                     { id = 977, name = "Kurzen War Panther", typeID = 1, rate = 0.546, spawns = 2 },
-                    { id = 854, name = "Young Jungle Stalker", typeName = "Beast", rate = 0.4534, spawns = 4 },
-                    { id = 856, name = "Young Lashtail Raptor", typeName = "Beast", rate = 0.3835, spawns = 1 },
+                    { id = 854, name = "Young Jungle Stalker", typeID = 1, rate = 0.4534, spawns = 4 },
+                    { id = 856, name = "Young Lashtail Raptor", typeID = 1, rate = 0.3835, spawns = 1 },
                     { id = 1114, name = "Jungle Thunderer", typeID = 1, rate = 0.3087, spawns = 42 },
-                    { id = 687, name = "Jungle Stalker", typeName = "Beast", rate = 0.2338, spawns = 43 },
+                    { id = 687, name = "Jungle Stalker", typeID = 1, rate = 0.2338, spawns = 43 },
                     { id = 1557, name = "Elder Mistvale Gorilla", typeName = "Beast", rate = 0.2248, spawns = 28 },
                     { id = 684, name = "Shadowmaw Panther", typeID = 1, rate = 0.1974, spawns = 77 },
                     { id = 1558, name = "Silverback Patriarch", typeName = "Beast", rate = 0.1962, spawns = 9 },
                     { id = 772, name = "Stranglethorn Tigress", typeID = 1, rate = 0.173, spawns = 77 },
-                    { id = 690, name = "Cold Eye Basilisk", typeName = "Beast", rate = 0.1251, spawns = 19 },
+                    { id = 690, name = "Cold Eye Basilisk", typeID = 1, rate = 0.1251, spawns = 19 },
                     { id = 689, name = "Crystal Spine Basilisk", typeID = 1, rate = 0.1182, spawns = 16 },
                     { id = 736, name = "Panther", typeID = 1, rate = 0.1111, spawns = 53 },
                     { id = 1550, name = "Thrashtail Basilisk", typeName = "Beast", rate = 0.105, spawns = 13 },
-                    { id = 1085, name = "Elder Stranglethorn Tiger", typeName = "Beast", rate = 0.0982, spawns = 14 },
+                    { id = 1085, name = "Elder Stranglethorn Tiger", typeID = 1, rate = 0.0982, spawns = 14 },
                     { id = 855, name = "Young Stranglethorn Raptor", typeName = "Beast", rate = 0.0883, spawns = 3 },
                     { id = 1152, name = "Snapjaw Crocolisk", typeID = 1, rate = 0.0855, spawns = 27 },
                     { id = 1108, name = "Mistvale Gorilla", typeName = "Beast", rate = 0.0839, spawns = 11 },
                     { id = 682, name = "Stranglethorn Tiger", typeID = 1, rate = 0.0789, spawns = 88 },
-                    { id = 1151, name = "Saltwater Crocolisk", typeName = "Beast", rate = 0.0781, spawns = 13 },
-                    { id = 685, name = "Stranglethorn Raptor", typeName = "Beast", rate = 0.0748, spawns = 14 },
+                    { id = 1151, name = "Saltwater Crocolisk", typeID = 1, rate = 0.0781, spawns = 13 },
+                    { id = 685, name = "Stranglethorn Raptor", typeID = 1, rate = 0.0748, spawns = 14 },
                     { id = 1551, name = "Ironjaw Basilisk", typeName = "Beast", rate = 0.0745, spawns = 21 },
                     { id = 1713, name = "Elder Shadowmaw Panther", typeID = 1, rate = 0.0737, spawns = 9 },
                     { id = 686, name = "Lashtail Raptor", typeID = 1, rate = 0.0572, spawns = 29 },
@@ -211,10 +213,16 @@ ns.DROPS = {
                     { id = 681, name = "Young Stranglethorn Tiger", typeID = 1, rate = 0.032, spawns = 50 },
                     { id = 1150, name = "River Crocolisk", typeID = 1, rate = 0.0315, spawns = 13 },
                     { id = 728, name = "Bhag'thera", typeID = 1, rate = 0.0313, spawns = 17, rank = 1 },
-                    { id = 2635, name = "Elder Saltwater Crocolisk", typeName = "Beast", rate = 0.0289, spawns = 4, rank = 1 },
-                    { id = 729, name = "Sin'Dall", typeName = "Beast", rate = 0.0269, spawns = 2 },
+                    { id = 2635, name = "Elder Saltwater Crocolisk", typeID = 1, rate = 0.0289, spawns = 4, rank = 1 },
+                    { id = 729, name = "Sin'Dall", typeID = 1, rate = 0.0269, spawns = 2 },
                 },
             },
+        },
+        camps = {
+            { x = 30.4, y = 13.4, n = 162, name = "Panther" },
+            { x = 43.5, y = 32.1, n = 94, name = "Jungle Thunderer" },
+            { x = 44.6, y = 12.7, n = 83, name = "Stranglethorn Tiger" },
+            { x = 47.2, y = 23.3, n = 66, name = "Stranglethorn Tigress" },
         },
     },
     ["skin-thick"] = {
@@ -239,7 +247,7 @@ ns.DROPS = {
                     { id = 12418, name = "Gordok Hyena", typeName = "Beast", rate = 0.3638, spawns = 13 },
                     { id = 5293, name = "Hulking Feral Scar", typeName = "Humanoid", rate = 0.3581, spawns = 12 },
                     { id = 5292, name = "Feral Scar Yeti", typeName = "Humanoid", rate = 0.2856, spawns = 16 },
-                    { id = 5288, name = "Rabid Longtooth", typeName = "Beast", rate = 0.2281, spawns = 27 },
+                    { id = 5288, name = "Rabid Longtooth", typeID = 1, rate = 0.2281, spawns = 27 },
                     { id = 5262, name = "Groddoc Thunderer", typeName = "Beast", rate = 0.2009, spawns = 34 },
                     { id = 5260, name = "Groddoc Ape", typeName = "Beast", rate = 0.1759, spawns = 26 },
                     { id = 5274, name = "Ironfur Patriarch", typeName = "Beast", rate = 0.1645, spawns = 28 },
@@ -253,6 +261,12 @@ ns.DROPS = {
                     { id = 5304, name = "Frayfeather Stagwing", typeName = "Beast", rate = 0.0745, spawns = 19 },
                 },
             },
+        },
+        camps = {
+            { x = 55.2, y = 58.2, n = 76, name = "Groddoc Ape" },
+            { x = 47.6, y = 21.0, n = 42, name = "Frenzied Whelp" },
+            { x = 71.2, y = 60.2, n = 42, name = "Longtooth Howler" },
+            { x = 51.2, y = 32.0, n = 36, name = "Groddoc Thunderer" },
         },
     },
     ["skin-rugged"] = {
@@ -270,12 +284,45 @@ ns.DROPS = {
                     { id = 9622, name = "U'cha", typeName = "Beast", rate = 0.1281, spawns = 1 },
                     { id = 6516, name = "Un'Goro Thunderer", typeName = "Beast", rate = 0.1275, spawns = 26 },
                     { id = 9164, name = "Elder Diemetradon", typeName = "Beast", rate = 0.1264, spawns = 54 },
-                    { id = 269206, name = "Venomhide Ravasaur", typeName = "Beast", rate = 0.0963, spawns = 22 },
+                    { id = 6508, name = "Venomhide Ravasaur", typeName = "Beast", rate = 0.0963, spawns = 22 },
                     { id = 9167, name = "Frenzied Pterrordax", typeName = "Beast", rate = 0.0901, spawns = 202 },
                     { id = 9165, name = "Fledgling Pterrordax", typeName = "Beast", rate = 0.0255, spawns = 17 },
                     { id = 6506, name = "Ravasaur Runner", typeName = "Beast", rate = 0.0228, spawns = 21 },
                 },
             },
+        },
+        camps = {
+            { x = 66.1, y = 16.2, n = 79, name = "Un'Goro Gorilla" },
+            { x = 31.7, y = 42.6, n = 49, name = "Frenzied Pterrordax" },
+            { x = 39.4, y = 34.2, n = 36, name = "Frenzied Pterrordax" },
+            { x = 34.3, y = 74.9, n = 30, name = "Frenzied Pterrordax" },
+        },
+    },
+    ["herb-mageroyal"] = {
+        source = "Gathered",
+        items = {
+            {
+                id = 785,
+                name = "Mageroyal",
+                nodes = 312,
+                npcs = {
+                },
+            },
+            {
+                id = 2449,
+                name = "Earthroot",
+                nodes = 184,
+                npcs = {
+                    { id = 223340, name = "Fel Interloper", rate = 4.661, spawns = 31 },
+                    { id = 3110, name = "Dreadmaw Crocolisk", typeID = 1, rate = 0.0057, spawns = 24 },
+                },
+            },
+        },
+        camps = {
+            { x = 60.4, y = 14.6, n = 77, name = "Earthroot" },
+            { x = 43.6, y = 20.9, n = 68, name = "Mageroyal" },
+            { x = 45.9, y = 38.6, n = 61, name = "Mageroyal" },
+            { x = 63.4, y = 46.1, n = 51, name = "Earthroot" },
         },
     },
     ["herb-briarthorn"] = {
@@ -285,6 +332,7 @@ ns.DROPS = {
                 id = 2450,
                 name = "Briarthorn",
                 node = "Briarthorn",
+                nodes = 152,
                 npcs = {
                 },
             },
@@ -292,9 +340,16 @@ ns.DROPS = {
                 id = 2453,
                 name = "Bruiseweed",
                 node = "Bruiseweed",
+                nodes = 130,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 41.3, y = 17.6, n = 40, name = "Briarthorn" },
+            { x = 45.1, y = 67.3, n = 40, name = "Bruiseweed" },
+            { x = 60.2, y = 49.8, n = 37, name = "Briarthorn" },
+            { x = 44.9, y = 82.1, n = 34, name = "Bruiseweed" },
         },
     },
     ["herb-kingsblood"] = {
@@ -304,9 +359,16 @@ ns.DROPS = {
                 id = 3356,
                 name = "Kingsblood",
                 node = "Kingsblood",
+                nodes = 33,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 32.3, y = 58.5, n = 6, name = "Kingsblood" },
+            { x = 41.0, y = 54.5, n = 3, name = "Kingsblood" },
+            { x = 46.9, y = 36.3, n = 3, name = "Kingsblood" },
+            { x = 67.8, y = 68.4, n = 3, name = "Kingsblood" },
         },
     },
     ["herb-fadeleaf"] = {
@@ -316,9 +378,16 @@ ns.DROPS = {
                 id = 3818,
                 name = "Fadeleaf",
                 node = "Fadeleaf",
+                nodes = 49,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 24.1, y = 59.2, n = 11, name = "Fadeleaf" },
+            { x = 44.9, y = 36.5, n = 10, name = "Fadeleaf" },
+            { x = 33.4, y = 50.0, n = 9, name = "Fadeleaf" },
+            { x = 12.8, y = 63.6, n = 6, name = "Fadeleaf" },
         },
     },
     ["herb-sungrass"] = {
@@ -327,9 +396,16 @@ ns.DROPS = {
             {
                 id = 8838,
                 name = "Sungrass",
+                nodes = 117,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 24.2, y = 55.6, n = 18, name = "Sungrass" },
+            { x = 38.7, y = 47.2, n = 17, name = "Sungrass" },
+            { x = 46.7, y = 56.5, n = 15, name = "Sungrass" },
+            { x = 53.6, y = 44.5, n = 14, name = "Sungrass" },
         },
     },
     ["herb-blindweed"] = {
@@ -338,9 +414,16 @@ ns.DROPS = {
             {
                 id = 8839,
                 name = "Blindweed",
+                nodes = 165,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 35.3, y = 36.4, n = 22, name = "Blindweed" },
+            { x = 31.8, y = 50.1, n = 16, name = "Blindweed" },
+            { x = 55.4, y = 32.8, n = 16, name = "Blindweed" },
+            { x = 43.6, y = 42.3, n = 12, name = "Blindweed" },
         },
     },
     ["herb-gromsblood"] = {
@@ -350,6 +433,7 @@ ns.DROPS = {
                 id = 8846,
                 name = "Gromsblood",
                 node = "Gromsblood",
+                nodes = 73,
                 npcs = {
                     { id = 7138, name = "Irontree Wanderer", typeName = "Elemental", rate = 0.9762, spawns = 3 },
                     { id = 7139, name = "Irontree Stomper", typeName = "Elemental", rate = 0.9322, spawns = 26 },
@@ -359,6 +443,12 @@ ns.DROPS = {
                 },
             },
         },
+        camps = {
+            { x = 43.9, y = 81.6, n = 12, name = "Gromsblood" },
+            { x = 58.8, y = 15.7, n = 10, name = "Gromsblood" },
+            { x = 44.9, y = 20.3, n = 9, name = "Gromsblood" },
+            { x = 40.1, y = 62.0, n = 8, name = "Gromsblood" },
+        },
     },
     ["herb-dreamfoil-ungoro"] = {
         source = "Gathered",
@@ -366,15 +456,23 @@ ns.DROPS = {
             {
                 id = 13463,
                 name = "Dreamfoil",
+                nodes = 94,
                 npcs = {
                 },
             },
             {
                 id = 13464,
                 name = "Golden Sansam",
+                nodes = 103,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 52.1, y = 21.5, n = 14, name = "Dreamfoil" },
+            { x = 54.8, y = 63.9, n = 14, name = "Dreamfoil" },
+            { x = 33.1, y = 32.0, n = 13, name = "Golden Sansam" },
+            { x = 36.9, y = 55.8, n = 12, name = "Dreamfoil" },
         },
     },
     ["herb-plaguebloom"] = {
@@ -384,9 +482,16 @@ ns.DROPS = {
                 id = 13466,
                 name = "Plaguebloom",
                 node = "Plaguebloom",
+                nodes = 191,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 43.4, y = 33.0, n = 12, name = "Plaguebloom" },
+            { x = 44.2, y = 67.4, n = 11, name = "Plaguebloom" },
+            { x = 33.3, y = 43.5, n = 10, name = "Plaguebloom" },
+            { x = 45.2, y = 21.8, n = 10, name = "Plaguebloom" },
         },
     },
     ["herb-icecap"] = {
@@ -396,9 +501,16 @@ ns.DROPS = {
                 id = 13467,
                 name = "Icecap",
                 node = "Icecap",
+                nodes = 188,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 62.0, y = 69.8, n = 35, name = "Icecap" },
+            { x = 60.4, y = 54.0, n = 34, name = "Icecap" },
+            { x = 44.5, y = 36.9, n = 27, name = "Icecap" },
+            { x = 54.3, y = 43.2, n = 23, name = "Icecap" },
         },
     },
     ["herb-lotus-epl"] = {
@@ -408,6 +520,7 @@ ns.DROPS = {
                 id = 13468,
                 name = "Black Lotus",
                 node = "Black Lotus",
+                nodes = 25,
                 npcs = {
                 },
             },
@@ -415,9 +528,16 @@ ns.DROPS = {
                 id = 13466,
                 name = "Plaguebloom",
                 node = "Plaguebloom",
+                nodes = 191,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 33.7, y = 43.2, n = 13, name = "Plaguebloom" },
+            { x = 74.4, y = 34.2, n = 12, name = "Plaguebloom" },
+            { x = 34.8, y = 19.7, n = 11, name = "Plaguebloom" },
+            { x = 44.2, y = 67.4, n = 11, name = "Plaguebloom" },
         },
     },
     ["herb-lotus-bs"] = {
@@ -427,15 +547,23 @@ ns.DROPS = {
                 id = 13468,
                 name = "Black Lotus",
                 node = "Black Lotus",
+                nodes = 34,
                 npcs = {
                 },
             },
             {
                 id = 13463,
                 name = "Dreamfoil",
+                nodes = 58,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 35.3, y = 49.8, n = 9, name = "Dreamfoil" },
+            { x = 54.2, y = 62.1, n = 9, name = "Dreamfoil" },
+            { x = 27.7, y = 62.0, n = 8, name = "Black Lotus" },
+            { x = 45.6, y = 38.7, n = 8, name = "Dreamfoil" },
         },
     },
     ["mine-tin"] = {
@@ -444,9 +572,16 @@ ns.DROPS = {
             {
                 id = 2771,
                 name = "Tin Ore",
+                nodes = 87,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 32.2, y = 55.2, n = 8, name = "Tin Vein" },
+            { x = 52.6, y = 25.5, n = 5, name = "Tin Vein" },
+            { x = 70.2, y = 34.2, n = 5, name = "Tin Vein" },
+            { x = 85.4, y = 39.2, n = 5, name = "Tin Vein" },
         },
     },
     ["mine-iron"] = {
@@ -456,9 +591,16 @@ ns.DROPS = {
                 id = 2772,
                 name = "Iron Ore",
                 node = "Iron Deposit",
+                nodes = 306,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 68.0, y = 79.2, n = 30, name = "Iron Deposit" },
+            { x = 33.6, y = 44.9, n = 29, name = "Iron Deposit" },
+            { x = 70.3, y = 69.1, n = 26, name = "Iron Deposit" },
+            { x = 53.2, y = 79.3, n = 24, name = "Iron Deposit" },
         },
     },
     ["mine-mithril"] = {
@@ -468,9 +610,16 @@ ns.DROPS = {
                 id = 3858,
                 name = "Mithril Ore",
                 node = "Mithril Deposit",
+                nodes = 155,
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 9.7, y = 89.3, n = 11, name = "Mithril Deposit" },
+            { x = 17.6, y = 82.2, n = 11, name = "Mithril Deposit" },
+            { x = 23.6, y = 62.3, n = 11, name = "Mithril Deposit" },
+            { x = 42.7, y = 51.0, n = 10, name = "Mithril Deposit" },
         },
     },
     ["mine-thorium-ungoro"] = {
@@ -480,6 +629,7 @@ ns.DROPS = {
                 id = 10620,
                 name = "Thorium Ore",
                 node = "Small Thorium Vein",
+                nodes = 81,
                 npcs = {
                 },
             },
@@ -490,6 +640,12 @@ ns.DROPS = {
                 },
             },
         },
+        camps = {
+            { x = 67.5, y = 16.1, n = 10, name = "Small Thorium Vein" },
+            { x = 77.1, y = 40.6, n = 8, name = "Small Thorium Vein" },
+            { x = 45.5, y = 84.3, n = 6, name = "Ooze Covered Thorium Vein" },
+            { x = 49.1, y = 79.6, n = 6, name = "Ooze Covered Thorium Vein" },
+        },
     },
     ["mine-thorium-winterspring"] = {
         source = "Gathered",
@@ -498,6 +654,7 @@ ns.DROPS = {
                 id = 10620,
                 name = "Thorium Ore",
                 node = "Small Thorium Vein",
+                nodes = 76,
                 npcs = {
                 },
             },
@@ -507,6 +664,59 @@ ns.DROPS = {
                 npcs = {
                 },
             },
+        },
+        camps = {
+            { x = 53.9, y = 43.7, n = 15, name = "Rich Thorium Vein" },
+            { x = 60.1, y = 81.0, n = 11, name = "Rich Thorium Vein" },
+            { x = 68.8, y = 38.3, n = 11, name = "Rich Thorium Vein" },
+            { x = 56.0, y = 87.9, n = 9, name = "Rich Thorium Vein" },
+        },
+    },
+    ["skin-wetlands-raptors"] = {
+        source = "Skinned or looted from",
+        items = {
+            {
+                id = 2319,
+                name = "Medium Leather",
+                npcs = {
+                    { id = 1018, name = "Highland Razormaw", typeID = 1, spawns = 37 },
+                    { id = 1020, name = "Mottled Raptor", typeID = 1, rate = 0.0897, spawns = 27 },
+                    { id = 1019, name = "Elder Razormaw", rate = 1.7857, spawns = 22 },
+                    { id = 1015, name = "Highland Raptor", typeID = 1, spawns = 22 },
+                    { id = 1017, name = "Highland Scytheclaw", typeID = 1, rate = 0.1026, spawns = 20 },
+                    { id = 1016, name = "Highland Lashtail", typeID = 1, spawns = 18 },
+                    { id = 1021, name = "Mottled Screecher", typeID = 1, rate = 0.1379, spawns = 16 },
+                    { id = 1022, name = "Mottled Scytheclaw", typeID = 1, rate = 0.1474, spawns = 14 },
+                    { id = 1023, name = "Mottled Razormaw", typeID = 1, rate = 0.1863, spawns = 9 },
+                    { id = 2091, name = "Chieftain Nek'rosh", typeID = 7, spawns = 1, rank = 1 },
+                    { id = 1140, name = "Razormaw Matriarch", spawns = 1, rank = 4 },
+                    { id = 1353, name = "Sarltooth", typeID = 1, spawns = 1 },
+                },
+            },
+            {
+                id = 3685,
+                name = "Raptor Egg",
+                npcs = {
+                    { id = 1018, name = "Highland Razormaw", typeID = 1, spawns = 37 },
+                    { id = 1020, name = "Mottled Raptor", typeID = 1, spawns = 27 },
+                    { id = 1019, name = "Elder Razormaw", spawns = 22 },
+                    { id = 1015, name = "Highland Raptor", typeID = 1, spawns = 22 },
+                    { id = 1017, name = "Highland Scytheclaw", typeID = 1, spawns = 20 },
+                    { id = 1016, name = "Highland Lashtail", typeID = 1, spawns = 18 },
+                    { id = 1021, name = "Mottled Screecher", typeID = 1, spawns = 16 },
+                    { id = 1022, name = "Mottled Scytheclaw", typeID = 1, spawns = 14 },
+                    { id = 1023, name = "Mottled Razormaw", typeID = 1, spawns = 9 },
+                    { id = 2091, name = "Chieftain Nek'rosh", typeID = 7, spawns = 1, rank = 1 },
+                    { id = 1140, name = "Razormaw Matriarch", spawns = 1, rank = 4 },
+                    { id = 1353, name = "Sarltooth", typeID = 1, spawns = 1 },
+                },
+            },
+        },
+        camps = {
+            { x = 68.4, y = 31.4, n = 39, name = "Highland Razormaw" },
+            { x = 35.1, y = 19.2, n = 36, name = "Highland Scytheclaw" },
+            { x = 29.5, y = 46.7, n = 34, name = "Mottled Raptor" },
+            { x = 55.5, y = 27.2, n = 23, name = "Highland Raptor" },
         },
     },
 }

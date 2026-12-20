@@ -16,7 +16,6 @@ local TRADE_LABEL = {
 local tradeByItem
 local subclassTrade
 local subclassReady = false
-local bagSnap = {}
 local merchantOpen = false
 local lastMoney = 0
 local moneyLootAt = 0
@@ -132,7 +131,7 @@ local function TradeFor(itemID)
 end
 
 local function UnitValue(itemID)
-    local copper = ns:NetAHPrice(itemID)
+    local copper = ns:HaulUnitPrice(itemID)
     return copper or 0
 end
 
@@ -145,32 +144,70 @@ local function ForEachBagSlot(callback)
     end
 end
 
-local function SnapshotBags()
-    wipe(bagSnap)
+local function CountBags()
+    local counts = {}
     ForEachBagSlot(function(bag, slot)
         local info = C_Container.GetContainerItemInfo(bag, slot)
         if info and info.itemID then
-            bagSnap[info.itemID] = (bagSnap[info.itemID] or 0) + (info.stackCount or 0)
+            counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 0)
         end
     end)
+    return counts
 end
 
-local function SoldSinceSnapshot()
-    local sold = {}
-    local now = {}
-    ForEachBagSlot(function(bag, slot)
-        local info = C_Container.GetContainerItemInfo(bag, slot)
-        if info and info.itemID then
-            now[info.itemID] = (now[info.itemID] or 0) + (info.stackCount or 0)
-        end
-    end)
-    for itemID, count in pairs(bagSnap) do
-        local left = now[itemID] or 0
-        if count > left then
-            sold[itemID] = count - left
+local function HeldQty(looted, bags, base, itemID)
+    local have = (bags[itemID] or 0) - (base[itemID] or 0)
+    if have < 0 then
+        have = 0
+    end
+    if have > looted then
+        have = looted
+    end
+    return have
+end
+
+-- A session already underway has no bag baseline. Infer one from loot still held,
+-- and credit loot that already left the bags so the projected total does not drop.
+local function EnsureBagBase(session)
+    if session.bagBase then
+        return session.bagBase
+    end
+    local bags = CountBags()
+    local base = {}
+    for itemID, count in pairs(bags) do
+        base[itemID] = count
+    end
+    for itemID, row in pairs(session.loot or {}) do
+        local looted = row.qty or 0
+        local have = bags[itemID] or 0
+        base[itemID] = math.max(0, have - looted)
+    end
+    session.bagBase = base
+    session.creditPending = true
+    return base
+end
+
+local function ApplySaleCredit(session, bags, base)
+    if not session.creditPending then
+        return
+    end
+    local missing = 0
+    for itemID, row in pairs(session.loot or {}) do
+        local looted = row.qty or 0
+        local held = HeldQty(looted, bags, base, itemID)
+        local gone = looted - held
+        if gone > 0 then
+            if not C_Item.GetItemInfo(itemID) then
+                C_Item.RequestLoadItemDataByID(itemID)
+                return
+            end
+            missing = missing + (gone * UnitValue(itemID))
         end
     end
-    return sold
+    session.creditPending = nil
+    if missing > 0 then
+        session.other = (session.other or 0) + missing
+    end
 end
 
 local function AddLoot(itemID, qty)
@@ -202,29 +239,49 @@ local function FlushPending()
     pendingLoot = still
 end
 
+local function BeginSession(session)
+    wipe(session)
+    session.startedAt = Now()
+    session.startMoney = GetMoney() or 0
+    session.played = 0
+    session.loot = {}
+    session.trades = {}
+    session.coin = 0
+    session.quest = 0
+    session.other = 0
+    session.repair = 0
+    session.buy = 0
+    session.ahBuy = 0
+    session.ahFee = 0
+    session.bagBase = CountBags()
+    pendingLoot = {}
+    moneyLootAt = 0
+    repairAt = 0
+    auctionBuyAt = 0
+    auctionFeeAt = 0
+    questAt = 0
+end
+
 function ns:StartSession()
     local session = Session()
     local now = Now()
     local lastLogout = session.lastLogout or 0
     local stale = lastLogout > 0 and (now - lastLogout) > RESET_SECONDS
     if not session.startedAt or stale then
-        wipe(session)
-        session.startedAt = now
-        session.startMoney = GetMoney() or 0
-        session.played = 0
-        session.loot = {}
-        session.coin = 0
-        session.quest = 0
-        session.other = 0
-        session.repair = 0
-        session.buy = 0
-        session.ahBuy = 0
-        session.ahFee = 0
+        BeginSession(session)
     end
     session.lastLogout = nil
     loginAt = now
     lastMoney = GetMoney() or 0
-    SnapshotBags()
+    EnsureBagBase(session)
+end
+
+function ns:ResetSession()
+    local session = Session()
+    BeginSession(session)
+    session.lastLogout = nil
+    loginAt = Now()
+    lastMoney = GetMoney() or 0
 end
 
 function ns:MarkSessionLogout()
@@ -240,6 +297,9 @@ end
 function ns:SessionSummary()
     FlushPending()
     local session = Session()
+    local base = EnsureBagBase(session)
+    local bags = CountBags()
+    ApplySaleCredit(session, bags, base)
     local trades = {}
     for i = 1, #TRADE_ORDER do
         local key = TRADE_ORDER[i]
@@ -252,7 +312,7 @@ function ns:SessionSummary()
         local tradeKey = TradeFor(itemID)
         row.trade = tradeKey
         local trade = trades[tradeKey] or trades.loot
-        local qty = row.qty or 0
+        local qty = HeldQty(row.qty or 0, bags, base, itemID)
         local unit = UnitValue(itemID)
         local value = qty * unit
         trade.qty = trade.qty + qty
@@ -377,30 +437,14 @@ function ns:OnSessionMoney()
     end
     if merchantOpen and delta < 0 then
         session.buy = (session.buy or 0) + (-delta)
-        SnapshotBags()
         return
     end
     if merchantOpen and delta > 0 then
-        local sold = SoldSinceSnapshot()
-        local otherValue = 0
-        local sessionSold = false
-        local loot = session.loot or {}
-        for itemID, qty in pairs(sold) do
-            if loot[itemID] and (loot[itemID].qty or 0) > 0 then
-                sessionSold = true
-            else
-                otherValue = otherValue + (qty * (ns:VendorPrice(itemID) or 0))
-            end
-        end
-        if otherValue > 0 then
-            session.other = (session.other or 0) + otherValue
-        elseif not sessionSold then
-            session.other = (session.other or 0) + delta
-        end
-        SnapshotBags()
+        -- Sold loot leaves the bags, so the gold received has to enter the session here.
+        session.other = (session.other or 0) + delta
         return
     end
-    if delta > 0 and not ns.mailOpen then
+    if delta > 0 then
         session.other = (session.other or 0) + delta
     end
 end
@@ -416,7 +460,6 @@ end
 
 function ns:OnSessionMerchant(open)
     merchantOpen = open and true or false
-    SnapshotBags()
 end
 
 function ns:OnSessionRepair()

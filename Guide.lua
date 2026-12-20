@@ -395,7 +395,7 @@ local GUIDES = {
 }
 
 local function InCombat()
-    return InCombatLockdown and InCombatLockdown() or false
+    return C_RestrictedActions.InCombatLockdown()
 end
 
 function ns:ItemLabel(itemID)
@@ -681,6 +681,22 @@ function ns:FarmCard(entry, limit)
     if not drop then
         return { note = entry.kind == "gather" and "Gathered in this zone" or "", targets = {} }
     end
+    if drop.source == "Gathered" then
+        local notes = {}
+        local items = drop.items or {}
+        for i = 1, #items do
+            local item = items[i]
+            if item.nodes then
+                notes[#notes + 1] = (item.name or self:ItemLabel(item.id)) .. "  ·  " .. item.nodes .. " nodes"
+            elseif item.node then
+                notes[#notes + 1] = item.node
+            end
+        end
+        if #notes == 0 then
+            notes[1] = "Gathered in this zone"
+        end
+        return { note = table.concat(notes, "\n"), targets = {} }
+    end
     local merged, skinning = MergedTargets(drop)
     if #merged == 0 then
         local notes = {}
@@ -738,6 +754,67 @@ function ns:GuideFor(entry)
     return GUIDES[entry.id]
 end
 
+local function DropItem(entry, itemID)
+    local drop = DropData(entry)
+    if not drop then
+        return nil, nil
+    end
+    local items = drop.items or {}
+    for i = 1, #items do
+        if items[i].id == itemID then
+            return drop, items[i]
+        end
+    end
+    return drop, nil
+end
+
+-- Cloth yield uses the Questie drop chance and farmable spawn count.
+-- Wool stays near the old 60-an-hour estimate, and denser or richer camps scale from that.
+-- Herb and vein yield uses the Questie node count in that zone, capped so the figure stays an estimate.
+-- Skinning leather and fishing keep the catalog estimate. Leather loot chance is not the skinning yield.
+function ns:HourlyYield(entry, item, pace)
+    pace = pace or 1
+    if not entry or not item then
+        return 0
+    end
+    local drop, data = DropItem(entry, item.id)
+    if data and data.nodes and data.nodes > 0 then
+        local refNodes = 33
+        local refHour = 40
+        if entry.skillLine == ns.SKILL.MINING then
+            refNodes = 87
+            refHour = 56
+        end
+        local hourly = data.nodes * refHour / refNodes
+        if hourly > 72 then
+            hourly = 72
+        end
+        return hourly * pace
+    end
+    if drop and drop.source == "Dropped by" and data and data.rate and data.spawns and data.spawns > 0 then
+        local density = data.spawns / 147
+        if density < 0.5 then
+            density = 0.5
+        elseif density > 2 then
+            density = 2
+        end
+        local hourly = 60 * (data.rate / 43.8758) * density
+        if hourly > 110 then
+            hourly = 110
+        end
+        return hourly * pace
+    end
+    return (item.perHour or 0) * pace
+end
+
+function ns:FarmCamps(entry)
+    local drop = DropData(entry)
+    if drop and drop.camps and #drop.camps > 0 then
+        return drop.camps
+    end
+    return nil
+end
+
 function ns:GuideYieldText(advice)
     if not advice or not advice.entry then
         return ""
@@ -751,14 +828,22 @@ function ns:GuideYieldText(advice)
     local speed = nil
     for i = 1, #items do
         local row = items[i]
-        local count = math.floor((row.perHour * pace) + 0.5)
+        local hourly = self:HourlyYield(advice.entry, row, pace)
+        local count = math.floor(hourly + 0.5)
         parts[#parts + 1] = string.format("%d %s", count, self:ItemLabel(row.id))
         local price = self:ItemPrice(row.id)
         if price and not speed then
-            speed = self:SaleSpeedText(price, row.perHour * pace)
+            speed = self:SaleSpeedText(price, hourly)
         end
     end
     local text = "About " .. table.concat(parts, " and ") .. " an hour, at the price that sells soon."
+    local drop = DropData(advice.entry)
+    local item = advice.entry.items[1] and select(2, DropItem(advice.entry, advice.entry.items[1].id))
+    if drop and drop.source == "Dropped by" and item and item.rate then
+        text = text .. string.format(" Drop chance %.0f%%.", item.rate)
+    elseif item and item.nodes then
+        text = text .. string.format(" %d nodes in this zone.", item.nodes)
+    end
     if speed then
         text = text .. " It " .. speed .. "."
     end
@@ -783,9 +868,23 @@ function ns:TakeMeThere(entry)
         return false
     end
 
+    local camps = self:FarmCamps(entry)
+    local pinX, pinY, pinName = guide.x, guide.y, guide.spot
+    if camps then
+        self.campCursor = self.campCursor or {}
+        local index = self.campCursor[entry.id] or 1
+        if index > #camps then
+            index = 1
+        end
+        local camp = camps[index]
+        pinX, pinY, pinName = camp.x, camp.y, camp.name
+        self.campCursor[entry.id] = index + 1
+        self.activeCamp = { id = entry.id, index = index, name = camp.name, x = camp.x, y = camp.y }
+    end
+
     local pinned = false
-    if guide.x and guide.y and UiMapPoint and UiMapPoint.CreateFromCoordinates and C_Map.CanSetUserWaypointOnMap(mapID) then
-        local point = UiMapPoint.CreateFromCoordinates(mapID, guide.x / 100, guide.y / 100)
+    if pinX and pinY and UiMapPoint and UiMapPoint.CreateFromCoordinates and C_Map.CanSetUserWaypointOnMap(mapID) then
+        local point = UiMapPoint.CreateFromCoordinates(mapID, pinX / 100, pinY / 100)
         pinned = C_Map.SetUserWaypoint(point) and true or false
         if pinned and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
             C_SuperTrack.SetSuperTrackedUserWaypoint(true)
@@ -798,10 +897,21 @@ function ns:TakeMeThere(entry)
 
     local steps = guide.steps or {}
     self:Print(entry.title .. " in " .. entry.zone .. ".")
+    if camps then
+        self:Print("Camps from the local spawn data. Take me there again for the next camp.")
+        for i = 1, #camps do
+            local camp = camps[i]
+            local mark = ""
+            if self.activeCamp and self.activeCamp.index == i then
+                mark = "  (pinned)"
+            end
+            self:Print(string.format("%d. %s  %.1f, %.1f  %d spawns%s", i, camp.name, camp.x, camp.y, camp.n, mark))
+        end
+    end
     if pinned then
-        self:Print(string.format("Map pin set at %.1f, %.1f (%s). Follow the arrow.", guide.x, guide.y, guide.spot or entry.zone))
+        self:Print(string.format("Map pin set at %.1f, %.1f (%s). Follow the arrow.", pinX, pinY, pinName or entry.zone))
     else
-        self:Print("Opened the " .. entry.zone .. " map. " .. (guide.spot or "Follow the steps in the Gold Farm window."))
+        self:Print("Opened the " .. entry.zone .. " map. " .. (pinName or "Follow the steps in the Gold Farm window."))
     end
     local dropLines = self:DropLines(entry)
     for i = 1, #dropLines do
@@ -809,6 +919,9 @@ function ns:TakeMeThere(entry)
     end
     for i = 1, #steps do
         self:Print(i .. ". " .. steps[i])
+    end
+    if self.UI and self.UI.frame and self.UI.frame:IsShown() then
+        self.UI:Refresh()
     end
     return true
 end

@@ -728,12 +728,35 @@ function UI:Create()
     sessionTitle:SetText("THIS SESSION")
     sessionTitle:SetTextColor(0.83, 0.69, 0.35)
 
+    local resetBtn = CreateFrame("Button", nil, sessionPage, "UIPanelButtonTemplate")
+    resetBtn:SetSize(132, 22)
+    resetBtn:SetPoint("TOPRIGHT", -12, -8)
+    resetBtn:SetText("Reset session")
+    resetBtn:SetScript("OnClick", function()
+        UI:ClickResetSession()
+    end)
+    resetBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        if UI.resetArmed then
+            GameTooltip:SetText("Click again to clear this session.")
+        else
+            GameTooltip:SetText("Start a new session from your current gold and bags.")
+        end
+        GameTooltip:Show()
+    end)
+    resetBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     local sessionVerdict = MakeFont(sessionPage, "GameFontNormal", 15)
-    sessionVerdict:SetPoint("TOPRIGHT", -16, -13)
+    sessionVerdict:SetPoint("TOPRIGHT", -16, -40)
     sessionVerdict:SetJustifyH("RIGHT")
 
     local sessionBig = MakeFont(sessionPage, "GameFontNormalLarge", 24)
     sessionBig:SetPoint("TOPLEFT", 16, -36)
+    sessionBig:SetPoint("RIGHT", sessionVerdict, "LEFT", -8, 0)
+    sessionBig:SetJustifyH("LEFT")
+    sessionBig:SetWordWrap(false)
     sessionBig:SetTextColor(0.96, 0.84, 0.42)
 
     local sessionHour = MakeFont(sessionPage, "GameFontHighlightSmall")
@@ -855,7 +878,7 @@ function UI:Create()
     pickupEmpty:SetPoint("TOPLEFT", 16, -668)
     pickupEmpty:SetPoint("TOPRIGHT", -16, -668)
     pickupEmpty:SetJustifyH("LEFT")
-    pickupEmpty:SetText("Loot an item to see which pickups added the most projected gold.")
+    pickupEmpty:SetText("No session loot left in your bags.")
     pickupEmpty:SetTextColor(0.62, 0.58, 0.48)
 
     local pickupRows = {}
@@ -922,6 +945,7 @@ function UI:Create()
     self.sessionTab = sessionTab
     self.ahfTab = ahfTab
     self.sessionPage = sessionPage
+    self.resetBtn = resetBtn
     self.sessionVerdict = sessionVerdict
     self.sessionBig = sessionBig
     self.sessionHour = sessionHour
@@ -1152,7 +1176,39 @@ function UI:ApplyTab()
     if self.sessionPage then
         self.sessionPage:SetShown(session)
     end
+    if not session then
+        self:DisarmResetSession()
+    end
     self:PaintTabs()
+end
+
+function UI:DisarmResetSession()
+    self.resetArmed = false
+    self.resetArmToken = (self.resetArmToken or 0) + 1
+    if self.resetBtn then
+        self.resetBtn:SetText("Reset session")
+    end
+end
+
+function UI:ClickResetSession()
+    if self.resetArmed then
+        self:DisarmResetSession()
+        ns:ResetSession()
+        ns:Print("Session reset. Tracking starts from your current gold and bags.")
+        self:Refresh()
+        return
+    end
+    self.resetArmed = true
+    self.resetArmToken = (self.resetArmToken or 0) + 1
+    local token = self.resetArmToken
+    if self.resetBtn then
+        self.resetBtn:SetText("Confirm reset")
+    end
+    C_Timer.After(4, function()
+        if UI.resetArmed and UI.resetArmToken == token then
+            UI:DisarmResetSession()
+        end
+    end)
 end
 
 local function SignedMoney(copper)
@@ -1236,7 +1292,7 @@ function UI:RefreshSession()
         self.haulCard.value:SetText(ns:MoneyText(summary.haul))
         self.haulCard.value:SetTextColor(0.93, 0.82, 0.48)
     end
-    self.sessionNote:SetText("Projected gold prices unsold loot at the sell-soon auction price after the 5% cut. Cash gained is the change in your purse.")
+    self.sessionNote:SetText("Haul is session loot still in your bags. Selling updates the haul and your gold. Price is vendor or the auction price after the cut, whichever is higher.")
 
     local peak = 1
     for i = 1, #summary.trades do
@@ -1305,7 +1361,7 @@ function UI:RefreshSession()
         if pick then
             local itemName = C_Item.GetItemInfo(pick.id)
             row.name:SetText(itemName or "Loading item")
-            row.qty:SetText(pick.qty .. " picked up")
+            row.qty:SetText(pick.qty .. " in bags")
             row.value:SetText(ns:MoneyText(pick.copper))
             SetItemButton(row.icon, pick.id)
             row:Show()
@@ -1363,7 +1419,12 @@ function UI:Refresh()
     if selected then
         local guide = ns:GuideFor(selected.entry)
         self.heroTitle:SetText(selected.entry.title)
-        self.heroZone:SetText(selected.entry.zone .. (guide and guide.spot and ("  ·  " .. guide.spot) or ""))
+        local camps = ns:FarmCamps(selected.entry)
+        local spot = camps and camps[1] and camps[1].name or (guide and guide.spot)
+        if ns.activeCamp and ns.activeCamp.id == selected.entry.id then
+            spot = ns.activeCamp.name
+        end
+        self.heroZone:SetText(selected.entry.zone .. (spot and ("  ·  " .. spot) or ""))
         self:ShowFarmCard(selected.entry)
         local pace = ns:ClassPace()
         if selected.entry.kind == "fish" then
@@ -1376,10 +1437,11 @@ function UI:Refresh()
                 SetItemButton(button, item.id)
                 button.name:SetText(ns:ItemLabel(item.id))
                 local unit = ns:NetAHPrice(item.id)
-                local count = math.floor((item.perHour * pace) + 0.5)
+                local hourly = ns:HourlyYield(selected.entry, item, pace)
+                local count = math.floor(hourly + 0.5)
                 local price = ns:ItemPrice(item.id)
                 if unit > 0 and price then
-                    local sale = ns:SaleSpeed(price, item.perHour * pace)
+                    local sale = ns:SaleSpeed(price, hourly)
                     local speed = "slow"
                     if sale >= 0.85 then
                         speed = "fast"
@@ -1406,8 +1468,19 @@ function UI:Refresh()
         self.heroGold:SetText(ns:MoneyText(selected.gph) .. "  / hour")
         local steps = guide and guide.steps or {}
         local stepText = {}
+        if camps then
+            local bits = {}
+            for i = 1, math.min(3, #camps) do
+                bits[#bits + 1] = string.format("%s %.1f, %.1f", camps[i].name, camps[i].x, camps[i].y)
+            end
+            stepText[#stepText + 1] = "Camps: " .. table.concat(bits, " · ")
+            stepText[#stepText + 1] = "Take me there pins the next camp."
+        end
         for i = 1, math.min(3, #steps) do
-            stepText[i] = i .. ". " .. steps[i]
+            if #stepText >= 4 then
+                break
+            end
+            stepText[#stepText + 1] = i .. ". " .. steps[i]
         end
         self.heroSteps:SetText(table.concat(stepText, "\n"))
         local market = ns:MarketData()

@@ -79,6 +79,17 @@ function ns:NetAHPrice(itemID)
     return 0, "none"
 end
 
+-- Session haul uses the better of vendor and the auction price after the cut.
+-- A listing under vendor is not the soon sale.
+function ns:HaulUnitPrice(itemID)
+    local auction, source = self:NetAHPrice(itemID)
+    local vendor = self:VendorPrice(itemID)
+    if source == "ah" and vendor > auction then
+        return vendor, "vendor"
+    end
+    return auction, source
+end
+
 function ns:CollectWatchedItems()
     local watched = scan.watched
     wipe(watched)
@@ -96,6 +107,13 @@ function ns:CollectWatchedItems()
                 watched[itemID] = true
                 C_Item.RequestLoadItemDataByID(itemID)
             end
+        end
+    end
+    local loot = self.db and self.db.session and self.db.session.loot
+    if loot then
+        for itemID in pairs(loot) do
+            watched[itemID] = true
+            C_Item.RequestLoadItemDataByID(itemID)
         end
     end
     return watched
@@ -191,6 +209,8 @@ local function ShouldPrice(itemID)
     return classID == Enum.ItemClass.Tradegoods
         or classID == Enum.ItemClass.Consumable
         or classID == Enum.ItemClass.Reagent
+        or classID == Enum.ItemClass.Weapon
+        or classID == Enum.ItemClass.Armor
 end
 
 local function FinishScan()
