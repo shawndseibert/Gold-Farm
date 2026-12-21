@@ -38,6 +38,12 @@ local function PaintBackdrop(frame, r, g, b, a)
     frame:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
 end
 
+-- Vertical gradients put the first color on the bottom and the second on the top.
+local function FadeDown(texture, r, g, b, topAlpha)
+    texture:SetColorTexture(1, 1, 1, 1)
+    texture:SetGradient("VERTICAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, topAlpha))
+end
+
 local UI = {}
 ns.UI = UI
 
@@ -221,6 +227,29 @@ function UI:Create()
     bannerLine:SetHeight(1)
     bannerLine:SetColorTexture(0.72, 0.52, 0.16, 0.85)
 
+    local fadeFill = frame:CreateTexture(nil, "BACKGROUND")
+    fadeFill:SetPoint("TOPLEFT", 0, 0)
+    fadeFill:SetPoint("BOTTOMRIGHT", 0, 0)
+    fadeFill:Hide()
+
+    local fadeTop = frame:CreateTexture(nil, "BORDER")
+    fadeTop:SetHeight(1)
+    fadeTop:SetPoint("TOPLEFT", 0, 0)
+    fadeTop:SetPoint("TOPRIGHT", 0, 0)
+    fadeTop:Hide()
+
+    local fadeLeft = frame:CreateTexture(nil, "BORDER")
+    fadeLeft:SetWidth(1)
+    fadeLeft:SetPoint("TOPLEFT", 0, 0)
+    fadeLeft:SetPoint("BOTTOMLEFT", 0, 0)
+    fadeLeft:Hide()
+
+    local fadeRight = frame:CreateTexture(nil, "BORDER")
+    fadeRight:SetWidth(1)
+    fadeRight:SetPoint("TOPRIGHT", 0, 0)
+    fadeRight:SetPoint("BOTTOMRIGHT", 0, 0)
+    fadeRight:Hide()
+
     local logo = frame:CreateTexture(nil, "OVERLAY")
     logo:SetSize(42, 42)
     logo:SetPoint("TOPLEFT", 14, -12)
@@ -235,6 +264,50 @@ function UI:Create()
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
     subtitle:SetText("FOREVER COMPANION")
     subtitle:SetTextColor(0.72, 0.62, 0.38)
+
+    local bannerHit = CreateFrame("Button", nil, frame)
+    bannerHit:SetPoint("TOPLEFT", 0, 0)
+    bannerHit:SetPoint("TOPRIGHT", 0, 0)
+    bannerHit:SetHeight(66)
+    bannerHit:EnableMouse(true)
+    bannerHit:RegisterForClicks("LeftButtonUp")
+    bannerHit:RegisterForDrag("LeftButton")
+    bannerHit:SetScript("OnMouseDown", function(self)
+        self.dragging = false
+    end)
+    bannerHit:SetScript("OnDragStart", function(self)
+        if InCombat() then
+            return
+        end
+        self.dragging = true
+        BeginMove(frame)
+    end)
+    bannerHit:SetScript("OnDragStop", function(self)
+        EndMove(frame)
+    end)
+    bannerHit:SetScript("OnClick", function(self)
+        if self.dragging then
+            self.dragging = false
+            return
+        end
+        if ns.db and ns.db.collapsed then
+            UI:Expand()
+        else
+            UI:Collapse()
+        end
+    end)
+    bannerHit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        if ns.db and ns.db.collapsed then
+            GameTooltip:SetText("Click to expand")
+        else
+            GameTooltip:SetText("Click to collapse")
+        end
+        GameTooltip:Show()
+    end)
+    bannerHit:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -8, -8)
@@ -281,6 +354,8 @@ function UI:Create()
     close:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+    close:SetFrameLevel(bannerHit:GetFrameLevel() + 2)
+    minimize:SetFrameLevel(bannerHit:GetFrameLevel() + 2)
 
     local identity = MakeFont(frame, "GameFontHighlightSmall")
     identity:SetPoint("TOPLEFT", 18, -76)
@@ -740,7 +815,7 @@ function UI:Create()
         if UI.resetArmed then
             GameTooltip:SetText("Click again to clear this session.")
         else
-            GameTooltip:SetText("Start a new session from your current gold and bags.")
+            GameTooltip:SetText("Start a new session. Sellable bag items are counted again.")
         end
         GameTooltip:Show()
     end)
@@ -927,6 +1002,10 @@ function UI:Create()
     self.frame = frame
     self.banner = banner
     self.bannerLine = bannerLine
+    self.fadeFill = fadeFill
+    self.fadeTop = fadeTop
+    self.fadeLeft = fadeLeft
+    self.fadeRight = fadeRight
     self.logo = logo
     self.title = title
     self.subtitle = subtitle
@@ -1194,7 +1273,7 @@ function UI:ClickResetSession()
     if self.resetArmed then
         self:DisarmResetSession()
         ns:ResetSession()
-        ns:Print("Session reset. Tracking starts from your current gold and bags.")
+        ns:Print("Session reset. Sellable items in your bags are counted in the new session.")
         self:Refresh()
         return
     end
@@ -1292,7 +1371,7 @@ function UI:RefreshSession()
         self.haulCard.value:SetText(ns:MoneyText(summary.haul))
         self.haulCard.value:SetTextColor(0.93, 0.82, 0.48)
     end
-    self.sessionNote:SetText("Haul is session loot still in your bags. Selling updates the haul and your gold. Price is vendor or the auction price after the cut, whichever is higher.")
+    self.sessionNote:SetText("Haul is sellable session items still in your bags. Reset counts those bag items again.")
 
     local peak = 1
     for i = 1, #summary.trades do
@@ -1756,11 +1835,23 @@ function UI:RefreshWidget()
     self.miniMood:SetText(mood .. "  ·  " .. PlayedText(summary.played))
     self.miniMood:SetTextColor(r, g, b)
     if summary.net < 0 then
-        self.frame:SetBackdropBorderColor(0.82, 0.30, 0.24, 1)
+        self:SetCollapsedBorder(0.82, 0.30, 0.24, 1)
     elseif summary.net > 0 then
-        self.frame:SetBackdropBorderColor(0.42, 0.72, 0.38, 1)
+        self:SetCollapsedBorder(0.42, 0.72, 0.38, 1)
     else
-        self.frame:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+        self:SetCollapsedBorder(0.72, 0.55, 0.22, 0.9)
+    end
+end
+
+function UI:SetCollapsedBorder(r, g, b, a)
+    if self.fadeTop then
+        self.fadeTop:SetColorTexture(r, g, b, a)
+    end
+    if self.fadeLeft then
+        FadeDown(self.fadeLeft, r, g, b, a)
+    end
+    if self.fadeRight then
+        FadeDown(self.fadeRight, r, g, b, a)
     end
 end
 
@@ -1802,10 +1893,25 @@ function UI:ApplyCollapsed()
     }
     if collapsed then
         frame:SetHeight(68)
-        frame:SetBackdropColor(0.055, 0.048, 0.038, 0.34)
+        frame:SetBackdrop(nil)
+        if self.fadeFill then
+            FadeDown(self.fadeFill, 0.09, 0.07, 0.045, 0.55)
+            self.fadeFill:Show()
+        end
+        if self.fadeTop then
+            self.fadeTop:Show()
+        end
+        if self.fadeLeft then
+            self.fadeLeft:Show()
+        end
+        if self.fadeRight then
+            self.fadeRight:Show()
+        end
         if self.banner then
-            self.banner:SetHeight(66)
-            self.banner:SetColorTexture(0.09, 0.07, 0.045, 0.28)
+            self.banner:Hide()
+        end
+        if self.bannerLine then
+            self.bannerLine:Hide()
         end
         if self.subtitle then
             self.subtitle:Hide()
@@ -1836,11 +1942,26 @@ function UI:ApplyCollapsed()
         self:RefreshWidget()
     else
         frame:SetSize(WIDTH, HEIGHT)
-        frame:SetBackdropColor(0.055, 0.048, 0.038, 0.97)
-        frame:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
+        PaintBackdrop(frame, 0.055, 0.048, 0.038, 0.97)
+        if self.fadeFill then
+            self.fadeFill:Hide()
+        end
+        if self.fadeTop then
+            self.fadeTop:Hide()
+        end
+        if self.fadeLeft then
+            self.fadeLeft:Hide()
+        end
+        if self.fadeRight then
+            self.fadeRight:Hide()
+        end
         if self.banner then
+            self.banner:Show()
             self.banner:SetHeight(66)
             self.banner:SetColorTexture(0.09, 0.07, 0.045, 1)
+        end
+        if self.bannerLine then
+            self.bannerLine:Show()
         end
         if self.subtitle then
             self.subtitle:Show()

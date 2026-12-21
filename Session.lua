@@ -25,6 +25,7 @@ local auctionFeeAt = 0
 local questAt = 0
 local loginAt = 0
 local pendingLoot = {}
+local pendingBags = {}
 
 local function Now()
     return GetServerTime()
@@ -225,6 +226,69 @@ local function AddLoot(itemID, qty)
     row.trade = row.trade or TradeFor(itemID)
 end
 
+local function CarryBagItem(session, itemID, qty)
+    if qty <= 0 then
+        session.loot[itemID] = nil
+        session.bagBase[itemID] = 0
+        return
+    end
+    C_Item.RequestLoadItemDataByID(itemID)
+    session.loot[itemID] = { qty = qty, trade = TradeFor(itemID) }
+    session.bagBase[itemID] = 0
+end
+
+-- After a reset, sellable items already in the bags belong to the new session.
+-- Items with no sell price stay out, so a hearthstone or quest item does not become haul.
+local function BagCarryState(itemID)
+    if not C_Item.GetItemInfo(itemID) then
+        C_Item.RequestLoadItemDataByID(itemID)
+        return nil
+    end
+    local price = ns:HaulUnitPrice(itemID)
+    return price and price > 0
+end
+
+local function RegisterCurrentBags(session)
+    wipe(pendingBags)
+    local bags = CountBags()
+    session.loot = {}
+    session.bagBase = {}
+    for itemID, qty in pairs(bags) do
+        local carry = BagCarryState(itemID)
+        if carry == nil then
+            pendingBags[itemID] = qty
+            session.bagBase[itemID] = qty
+        elseif carry then
+            CarryBagItem(session, itemID, qty)
+        else
+            session.bagBase[itemID] = qty
+        end
+    end
+end
+
+local function FinishBagRegister(session)
+    if not next(pendingBags) then
+        return
+    end
+    local bags = CountBags()
+    for itemID, snapshot in pairs(pendingBags) do
+        local carry = BagCarryState(itemID)
+        if carry ~= nil then
+            pendingBags[itemID] = nil
+            local have = bags[itemID] or 0
+            if carry then
+                CarryBagItem(session, itemID, have)
+            else
+                local gained = math.max(0, have - snapshot)
+                session.bagBase[itemID] = math.max(0, have - gained)
+                if gained <= 0 then
+                    session.loot[itemID] = nil
+                end
+            end
+        end
+    end
+end
+
 local function FlushPending()
     local still = {}
     for i = 1, #pendingLoot do
@@ -255,6 +319,7 @@ local function BeginSession(session)
     session.ahFee = 0
     session.bagBase = CountBags()
     pendingLoot = {}
+    wipe(pendingBags)
     moneyLootAt = 0
     repairAt = 0
     auctionBuyAt = 0
@@ -268,7 +333,11 @@ function ns:StartSession()
     local lastLogout = session.lastLogout or 0
     local stale = lastLogout > 0 and (now - lastLogout) > RESET_SECONDS
     if not session.startedAt or stale then
+        local carryBags = stale
         BeginSession(session)
+        if carryBags then
+            RegisterCurrentBags(session)
+        end
     end
     session.lastLogout = nil
     loginAt = now
@@ -279,6 +348,7 @@ end
 function ns:ResetSession()
     local session = Session()
     BeginSession(session)
+    RegisterCurrentBags(session)
     session.lastLogout = nil
     loginAt = Now()
     lastMoney = GetMoney() or 0
@@ -297,6 +367,7 @@ end
 function ns:SessionSummary()
     FlushPending()
     local session = Session()
+    FinishBagRegister(session)
     local base = EnsureBagBase(session)
     local bags = CountBags()
     ApplySaleCredit(session, bags, base)
@@ -479,6 +550,7 @@ function ns:OnSessionItemInfo()
         subclassTrade = nil
     end
     FlushPending()
+    FinishBagRegister(Session())
     local session = Session()
     for itemID, row in pairs(session.loot or {}) do
         row.trade = TradeFor(itemID)
