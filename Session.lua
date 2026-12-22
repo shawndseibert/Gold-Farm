@@ -233,11 +233,12 @@ local function CarryBagItem(session, itemID, qty)
         return
     end
     C_Item.RequestLoadItemDataByID(itemID)
-    session.loot[itemID] = { qty = qty, trade = TradeFor(itemID) }
+    -- carriedQty is opening inventory. It stays in Haul, but not in gold / hour.
+    session.loot[itemID] = { qty = qty, carriedQty = qty, trade = TradeFor(itemID) }
     session.bagBase[itemID] = 0
 end
 
--- After a reset, sellable items already in the bags belong to the new session.
+-- After a reset, sellable items already in the bags show in haul and best pickups.
 -- Items with no sell price stay out, so a hearthstone or quest item does not become haul.
 local function BagCarryState(itemID)
     if not C_Item.GetItemInfo(itemID) then
@@ -303,16 +304,21 @@ local function FlushPending()
     pendingLoot = still
 end
 
+local function PlayerMoney()
+    return ns:SafeNumber(GetMoney()) or lastMoney or 0
+end
+
 local function BeginSession(session)
     wipe(session)
     session.startedAt = Now()
-    session.startMoney = GetMoney() or 0
+    session.startMoney = PlayerMoney()
     session.played = 0
     session.loot = {}
     session.trades = {}
     session.coin = 0
     session.quest = 0
     session.other = 0
+    session.mail = 0
     session.repair = 0
     session.buy = 0
     session.ahBuy = 0
@@ -333,15 +339,13 @@ function ns:StartSession()
     local lastLogout = session.lastLogout or 0
     local stale = lastLogout > 0 and (now - lastLogout) > RESET_SECONDS
     if not session.startedAt or stale then
-        local carryBags = stale
+        -- A long logout starts clean. Bag items already held are not new haul.
+        -- Manual Reset session still counts sellable bags into the new stretch.
         BeginSession(session)
-        if carryBags then
-            RegisterCurrentBags(session)
-        end
     end
     session.lastLogout = nil
     loginAt = now
-    lastMoney = GetMoney() or 0
+    lastMoney = PlayerMoney()
     EnsureBagBase(session)
 end
 
@@ -351,7 +355,19 @@ function ns:ResetSession()
     RegisterCurrentBags(session)
     session.lastLogout = nil
     loginAt = Now()
-    lastMoney = GetMoney() or 0
+    lastMoney = PlayerMoney()
+end
+
+-- Recount sellable bag items as the current haul without wiping cash or play time.
+-- Opening inventory stays out of gold / hour, but Haul and Best pickups show the sell total.
+function ns:ResetHaul()
+    local session = Session()
+    if not session.startedAt then
+        self:StartSession()
+        session = Session()
+    end
+    RegisterCurrentBags(session)
+    return self:SessionSummary()
 end
 
 function ns:MarkSessionLogout()
@@ -378,6 +394,7 @@ function ns:SessionSummary()
     end
 
     local haul = 0
+    local earnedHaul = 0
     local picks = {}
     for itemID, row in pairs(session.loot or {}) do
         local tradeKey = TradeFor(itemID)
@@ -386,9 +403,15 @@ function ns:SessionSummary()
         local qty = HeldQty(row.qty or 0, bags, base, itemID)
         local unit = UnitValue(itemID)
         local value = qty * unit
+        local carried = row.carriedQty or 0
+        if carried > qty then
+            carried = qty
+        end
+        local earnedValue = (qty - carried) * unit
         trade.qty = trade.qty + qty
         trade.copper = trade.copper + value
         haul = haul + value
+        earnedHaul = earnedHaul + earnedValue
         if qty > 0 then
             picks[#picks + 1] = { id = itemID, qty = qty, copper = value, unit = unit }
         end
@@ -410,12 +433,14 @@ function ns:SessionSummary()
     local coin = session.coin or 0
     local quest = session.quest or 0
     local other = session.other or 0
+    local mail = session.mail or 0
     local repair = session.repair or 0
     local buy = session.buy or 0
     local ahBuy = session.ahBuy or 0
     local ahFee = session.ahFee or 0
     local spent = repair + buy + ahBuy + ahFee
-    local gained = haul + coin + quest + other
+    -- Mail and opening bag inventory stay out of projected gold / hour.
+    local gained = earnedHaul + coin + quest + other
     local net = gained - spent
 
     local played = session.played or 0
@@ -428,7 +453,7 @@ function ns:SessionSummary()
         perHour = math.floor(net / hours)
     end
 
-    local cash = (GetMoney() or 0) - (session.startMoney or 0)
+    local cash = PlayerMoney() - (session.startMoney or 0)
     local rows = {}
     for i = 1, #TRADE_ORDER do
         rows[i] = trades[TRADE_ORDER[i]]
@@ -441,6 +466,7 @@ function ns:SessionSummary()
         coin = coin,
         quest = quest,
         other = other,
+        mail = mail,
         repair = repair,
         buy = buy,
         ahBuy = ahBuy,
@@ -479,7 +505,7 @@ end
 
 function ns:OnSessionMoney()
     local session = Session()
-    local money = GetMoney() or 0
+    local money = PlayerMoney()
     local delta = money - lastMoney
     lastMoney = money
     if delta == 0 then
@@ -513,6 +539,10 @@ function ns:OnSessionMoney()
     if merchantOpen and delta > 0 then
         -- Sold loot leaves the bags, so the gold received has to enter the session here.
         session.other = (session.other or 0) + delta
+        return
+    end
+    if delta > 0 and ns.mailOpen then
+        session.mail = (session.mail or 0) + delta
         return
     end
     if delta > 0 then

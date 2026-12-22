@@ -134,11 +134,13 @@ function ns:BagAdvice()
     local bestID, bestExtra = nil, 0
 
     for bag = Enum.BagIndex.Backpack, Enum.BagIndex.ReagentBag do
-        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        local slots = ns:SafeNumber(C_Container.GetContainerNumSlots(bag)) or 0
         for slot = 1, slots do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID and not info.isBound then
-                local count = info.stackCount or 1
+            local itemID = info and info.itemID
+            local bound = info and info.isBound
+            if info and not ns:IsSecret(itemID) and itemID and (ns:IsSecret(bound) or not bound) then
+                local count = ns:SafeNumber(info.stackCount) or 1
                 local vendor = self:VendorPrice(info.itemID) * count
                 local ah = select(1, self:NetAHPrice(info.itemID)) * count
                 local gain = ah - vendor

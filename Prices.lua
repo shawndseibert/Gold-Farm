@@ -129,7 +129,11 @@ local function LastFullScanTime()
     local last = tonumber(C_CVar.GetCVar(LAST_SCAN_CVAR)) or 0
     local ahdb = tonumber(C_CVar.GetCVar("ahdbLastScan")) or 0
     if ahdb > last then
-        return ahdb
+        last = ahdb
+    end
+    local oneForAll = type(OneForAllDB) == "table" and tonumber(OneForAllDB.ahScanLast) or 0
+    if oneForAll > last then
+        last = oneForAll
     end
     return last
 end
@@ -146,6 +150,9 @@ function ns:ScanAgeText()
     if self:IsScanning() then
         if scan.active and scan.total > 0 then
             return string.format("Reading auctions %d / %d", scan.index, scan.total)
+        end
+        if self:HasAHDB() then
+            return "Waiting for AHDB auction scan..."
         end
         return "Waiting for auction scan data..."
     end
@@ -164,6 +171,8 @@ function ns:ScanAgeText()
     end
     if market.listings and market.listings > 0 then
         text = text .. string.format(" · %d listings", market.listings)
+    elseif market.source == "ahdb" then
+        text = text .. " · AHDB prices"
     end
     if market.complete == false then
         return text .. " · partial list"
@@ -182,6 +191,8 @@ local function StopScan()
     scan.waiting = false
     scan.requested = false
     scan.updateSeen = false
+    scan.fromAHDB = false
+    scan.expectAHDB = false
     scan.index = 0
     scan.total = 0
     scan.lastCount = -1
@@ -230,6 +241,7 @@ local function FinishScan()
     market.scannedAt = GetServerTime()
     market.listings = scan.listings
     market.complete = scan.listings >= FULL_SCAN_FLOOR
+    market.source = scan.fromAHDB and "ahdb" or "scan"
     if previousComplete then
         ns:ApplyMarketHistory(market, previous, previousAt, market.complete)
     end
@@ -241,7 +253,11 @@ local function FinishScan()
     ns.scanVisitDone = complete
     ns:FindFlips()
     if complete then
-        ns:Print(string.format("Auction scan finished: %d listings, %d items priced.", listings, priced))
+        if scan.fromAHDB then
+            ns:Print(string.format("Priced from the AHDB scan: %d listings, %d items.", listings, priced))
+        else
+            ns:Print(string.format("Auction scan finished: %d listings, %d items priced.", listings, priced))
+        end
     else
         ns:Print(string.format(
             "Auction scan read only %d listings, %d items priced. Waiting in case the full list is still arriving.",
@@ -392,6 +408,305 @@ function ns:CancelScan(message)
     RefreshScanUI()
 end
 
+local function AHDB()
+    local adb = AuctionDB
+    if type(adb) ~= "table" or type(adb.Listen) ~= "function" then
+        return nil
+    end
+    return adb
+end
+
+function ns:HasAHDB()
+    return AHDB() ~= nil
+end
+
+local function AHDBHouse(adb)
+    if adb.house then
+        return adb.house
+    end
+    if type(adb.ViewHouse) == "function" then
+        local ok, house = pcall(adb.ViewHouse, adb)
+        if ok and house then
+            return house
+        end
+    end
+    if type(adb.PlayerHouse) == "function" then
+        local ok, house = pcall(adb.PlayerHouse, adb)
+        if ok and house then
+            return house
+        end
+    end
+    return nil
+end
+
+local function AHDBAutoScan(adb)
+    return adb and adb.db and adb.db.autoScan ~= false and not IsShiftKeyDown()
+end
+
+local function AHDBCanScan(adb)
+    if not adb or type(adb.CanScan) ~= "function" then
+        return false
+    end
+    local ok, can = pcall(adb.CanScan, adb)
+    return ok and can and true or false
+end
+
+local function ImportAHDBScan(e)
+    if not e or not e.n or e.n <= 0 then
+        return false
+    end
+    if not ns.ahOpen then
+        return false
+    end
+    ns:CollectWatchedItems()
+    scan.waiting = false
+    scan.active = true
+    scan.fromAHDB = true
+    scan.total = e.n
+    scan.index = 0
+    scan.listings = 0
+    scan.playerName = UnitName("player") or ""
+    wipe(scan.buckets)
+    wipe(scan.classes)
+    ns:Print(string.format("Reading AHDB scan: %d listings...", e.n))
+    RefreshScanUI()
+
+    local token = scan.token
+    local function step()
+        if not scan.active or scan.token ~= token then
+            return
+        end
+        if not ns.ahOpen then
+            ns:CancelScan("Auction house closed before the scan finished.")
+            return
+        end
+        local last = math.min(e.n, scan.index + SCAN_CHUNK)
+        for k = scan.index + 1, last do
+            local itemID = e.item and e.item[k]
+            local count = AsNumber(e.count and e.count[k])
+            local buyoutPrice = AsNumber(e.buyout and e.buyout[k])
+            if itemID then
+                scan.listings = scan.listings + 1
+            end
+            if itemID and count > 0 and buyoutPrice > 0 and ShouldPrice(itemID) then
+                local unit = math.floor(buyoutPrice / count)
+                local bucket = scan.buckets[itemID]
+                if not bucket then
+                    bucket = { min = unit, qty = 0, listings = 0, stacks = {} }
+                    scan.buckets[itemID] = bucket
+                end
+                if unit < bucket.min then
+                    bucket.min = unit
+                end
+                bucket.qty = bucket.qty + count
+                bucket.listings = bucket.listings + 1
+                bucket.stacks[#bucket.stacks + 1] = {
+                    unit = unit,
+                    count = count,
+                    own = e.mine and e.mine[k] and true or false,
+                }
+            end
+        end
+        scan.index = last
+        RefreshScanUI()
+        if scan.index >= e.n then
+            FinishScan()
+            return
+        end
+        C_Timer.After(0, step)
+    end
+    step()
+    return true
+end
+
+local function HasFreshFullMarket()
+    local market = ns:MarketData()
+    return market.complete
+        and (market.listings or 0) >= FULL_SCAN_FLOOR
+        and market.scannedAt
+        and (GetServerTime() - market.scannedAt) < SCAN_COOLDOWN
+end
+
+local function ImportAHDBPrices()
+    local adb = AHDB()
+    if not adb or type(adb.LastPrice) ~= "function" then
+        return false
+    end
+    local house = AHDBHouse(adb)
+    if not house then
+        return false
+    end
+    ns:CollectWatchedItems()
+    local market = ns:MarketData()
+    local previous = {}
+    for itemID, row in pairs(market.items) do
+        previous[itemID] = row
+    end
+    local previousAt = market.scannedAt or 0
+    local previousComplete = market.complete
+    local incoming = {}
+    local priced = 0
+    local newest = 0
+    for itemID in pairs(scan.watched) do
+        local ok, point = pcall(adb.LastPrice, adb, itemID, house)
+        if ok and point and point[2] and point[2] > 0 then
+            local minU = point[2]
+            local median = point[3] or minU
+            local qty = point[4] or 0
+            incoming[itemID] = {
+                min = minU,
+                median = median,
+                market = median,
+                sell = minU,
+                qty = qty,
+                listings = 0,
+                buyLimit = 0,
+                buyQty = 0,
+                buyCost = 0,
+            }
+            priced = priced + 1
+            if point[1] and point[1] > newest then
+                newest = point[1]
+            end
+        end
+    end
+    if priced <= 0 then
+        return false
+    end
+    wipe(market.items)
+    for itemID, row in pairs(incoming) do
+        market.items[itemID] = row
+    end
+    market.scannedAt = newest > 0 and newest or GetServerTime()
+    market.listings = 0
+    market.complete = true
+    market.source = "ahdb"
+    if previousComplete then
+        ns:ApplyMarketHistory(market, previous, previousAt, market.complete)
+    end
+    ns.scanVisitDone = true
+    ns:FindFlips()
+    ns:Print(string.format("Using AHDB prices for %d items. Flip depth needs a live AHDB scan.", priced))
+    RefreshScanUI()
+    return true
+end
+
+function ns:HookAHDB()
+    local adb = AHDB()
+    if not adb or self.ahdbHooked then
+        return
+    end
+    self.ahdbHooked = true
+    local ok, err = pcall(adb.Listen, adb, "SCAN_DATA", function(_, e)
+        if not ns.ahOpen or scan.active then
+            return
+        end
+        scan.waiting = false
+        scan.token = scan.token + 1
+        ImportAHDBScan(e)
+    end)
+    if not ok then
+        self.ahdbHooked = false
+        self:Print("Could not listen to AHDB scan data: " .. tostring(err))
+    end
+end
+
+local function WaitForAHDB(token, auto)
+    if scan.token ~= token or not scan.waiting or scan.active or not ns.ahOpen then
+        return
+    end
+    local adb = AHDB()
+    if adb and adb.scanState then
+        scan.ahdbIdleAt = nil
+        C_Timer.After(POLL_SECONDS, function()
+            WaitForAHDB(token, auto)
+        end)
+        return
+    end
+    -- SCAN_DATA fires just after AHDB clears scanState. Give that listing snapshot a moment before walking the list ourselves.
+    if not scan.ahdbIdleAt then
+        scan.ahdbIdleAt = GetTime()
+        C_Timer.After(POLL_SECONDS, function()
+            WaitForAHDB(token, auto)
+        end)
+        return
+    end
+    if (GetTime() - scan.ahdbIdleAt) < 0.2 then
+        C_Timer.After(POLL_SECONDS, function()
+            WaitForAHDB(token, auto)
+        end)
+        return
+    end
+    local count = C_AuctionHouse.GetNumReplicateItems() or 0
+    if count >= FULL_SCAN_FLOOR then
+        BeginRead()
+        return
+    end
+    -- AHDB starts its scan on AH open. Keep waiting a moment so a saved price import does not skip the live list.
+    if scan.expectAHDB and (GetTime() - (scan.ahdbWaitAt or 0)) < 4 then
+        C_Timer.After(POLL_SECONDS, function()
+            WaitForAHDB(token, auto)
+        end)
+        return
+    end
+    if HasFreshFullMarket() then
+        ns.scanVisitDone = true
+        StopScan()
+        RefreshScanUI()
+        return
+    end
+    if ImportAHDBPrices() then
+        StopScan()
+        return
+    end
+    if scan.expectAHDB then
+        C_Timer.After(POLL_SECONDS, function()
+            WaitForAHDB(token, auto)
+        end)
+        return
+    end
+    if not auto then
+        ns:Print("AHDB has no scan yet. Open the auction house and let AHDB finish its scan.")
+    end
+    StopScan()
+    RefreshScanUI()
+end
+
+local function StartAHDBWait(auto, message)
+    scan.waiting = true
+    scan.requested = false
+    scan.updateSeen = false
+    scan.expectAHDB = true
+    scan.ahdbWaitAt = GetTime()
+    scan.token = scan.token + 1
+    local token = scan.token
+    ns:Print(message)
+    RefreshScanUI()
+    WaitForAHDB(token, auto)
+    C_Timer.After(SCAN_WAIT, function()
+        if scan.waiting and scan.token == token and not scan.active then
+            local count = C_AuctionHouse.GetNumReplicateItems() or 0
+            if count >= FULL_SCAN_FLOOR then
+                BeginRead()
+                return
+            end
+            if HasFreshFullMarket() then
+                ns.scanVisitDone = true
+                StopScan()
+                RefreshScanUI()
+                return
+            end
+            if ImportAHDBPrices() then
+                StopScan()
+                return
+            end
+            StopScan()
+            ns:Print("AHDB scan did not finish in time.")
+            RefreshScanUI()
+        end
+    end)
+end
+
 function ns:StartScan(auto)
     if self:IsScanning() then
         if not auto then
@@ -408,6 +723,57 @@ function ns:StartScan(auto)
 
     self:ReadProfile()
     self:CollectWatchedItems()
+    self:HookAHDB()
+
+    -- Forever allows one full ReplicateItems scan per client session window.
+    -- When AHDB is loaded, let it own that scan and reuse its result.
+    if self:HasAHDB() then
+        local adb = AHDB()
+        local count = C_AuctionHouse.GetNumReplicateItems() or 0
+        if adb and adb.scanState then
+            StartAHDBWait(auto, "Waiting for the AHDB auction scan...")
+            return
+        end
+        if AHDBAutoScan(adb) and AHDBCanScan(adb) then
+            StartAHDBWait(auto, "Waiting for AHDB to scan the auction house...")
+            return
+        end
+        if not auto and AHDBCanScan(adb) and type(adb.Scan) == "function" then
+            local ok, err = pcall(adb.Scan, adb)
+            if not ok then
+                self:Print("AHDB could not start a scan: " .. tostring(err))
+            else
+                StartAHDBWait(false, "Asked AHDB to scan the auction house...")
+                return
+            end
+        end
+        if count >= FULL_SCAN_FLOOR then
+            scan.waiting = true
+            scan.requested = false
+            scan.updateSeen = true
+            scan.token = scan.token + 1
+            local token = scan.token
+            self:Print("Reading the auction list AHDB already loaded...")
+            RefreshScanUI()
+            ArmWait(token)
+            return
+        end
+        if HasFreshFullMarket() then
+            ns.scanVisitDone = true
+            return
+        end
+        if ImportAHDBPrices() then
+            return
+        end
+        if AHDBAutoScan(adb) then
+            if not auto then
+                self:Print("AHDB has no scan yet. Open the auction house and let AHDB finish its scan.")
+            end
+            return
+        end
+        -- AHDB is loaded with auto scan off, so Gold Farm can still run its own scan.
+    end
+
 
     local left = self:ScanCooldownLeft()
     if left > 0 then

@@ -2,10 +2,10 @@
 ## Title: Gold Farm
 ## Notes: Personal gold-per-hour advisor for WoW Forever.
 ## Author: Shawn
-## Version: 0.1.27
+## Version: 0.1.34
 ## SavedVariables: GildDB
 ## IconTexture: Interface\AddOns\Gild\Logo
-## OptionalDeps: OneForAll
+## OptionalDeps: OneForAll, AuctionDB
 ## AddonCompartmentFunc: GoldFarm_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: GoldFarm_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: GoldFarm_OnAddonCompartmentLeave

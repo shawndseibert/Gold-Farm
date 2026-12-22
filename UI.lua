@@ -587,11 +587,36 @@ function UI:Create()
     goBtn:SetSize(118, 22)
     goBtn:SetPoint("BOTTOMRIGHT", -10, 12)
     goBtn:SetText("Take me there")
-    goBtn:SetScript("OnClick", function()
-        local advice = UI.selected or (ns.advice and ns.advice[1])
-        if advice then
-            ns:TakeMeThere(advice.entry)
+    goBtn:RegisterForClicks("LeftButtonUp")
+    goBtn:SetFrameLevel(hero:GetFrameLevel() + 8)
+    goBtn:SetScript("OnClick", function(self)
+        local function currentAdvice()
+            return self.advice or UI.selected or (ns.advice and ns.advice[1])
         end
+        local advice = currentAdvice()
+        if not (advice and advice.entry) then
+            local refreshed, refreshErr = pcall(UI.Refresh, UI)
+            if not refreshed then
+                ns:Print("Gold Farm could not refresh: " .. tostring(refreshErr))
+            end
+            advice = currentAdvice()
+        end
+        if not (advice and advice.entry) then
+            local built, ranked = pcall(ns.BuildAdvice, ns)
+            if built and ranked and ranked[1] then
+                advice = ranked[1]
+            elseif not built then
+                ns:Print("Gold Farm could not rank farms: " .. tostring(ranked))
+            end
+        end
+        if advice and advice.entry then
+            local guided, guideErr = pcall(ns.TakeMeThere, ns, advice.entry)
+            if not guided then
+                ns:Print("Take me there failed: " .. tostring(guideErr))
+            end
+            return
+        end
+        ns:Print("No farm is ready to guide yet.")
     end)
 
     local rows = {}
@@ -868,6 +893,24 @@ function UI:Create()
     haulCard:SetPoint("TOPRIGHT", sessionPage, "TOPRIGHT", -16, -96)
     haulCard.label:SetText("HAUL IN BAGS")
 
+    local haulReset = CreateFrame("Button", nil, haulCard, "UIPanelButtonTemplate")
+    haulReset:SetSize(58, 18)
+    haulReset:SetPoint("TOPRIGHT", -6, -6)
+    haulReset:SetText("Reset")
+    haulCard.label:SetPoint("RIGHT", haulReset, "LEFT", -6, 0)
+    haulReset:SetScript("OnClick", function()
+        UI:ClickResetHaul()
+    end)
+    haulReset:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Reset haul")
+        GameTooltip:AddLine("Recount sellable bag items as the haul you plan to sell.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    haulReset:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     local sessionNote = MakeFont(sessionPage, "GameFontDisableSmall")
     sessionNote:SetPoint("TOPLEFT", 16, -158)
     sessionNote:SetPoint("TOPRIGHT", -16, -158)
@@ -1031,6 +1074,7 @@ function UI:Create()
     self.sessionNote = sessionNote
     self.cashCard = cashCard
     self.haulCard = haulCard
+    self.haulReset = haulReset
     self.tradeRows = tradeRows
     self.sessionLines = sessionLines
     self.pickupEmpty = pickupEmpty
@@ -1290,6 +1334,13 @@ function UI:ClickResetSession()
     end)
 end
 
+function UI:ClickResetHaul()
+    local summary = ns:ResetHaul()
+    local worth = summary and summary.haul or 0
+    ns:Print("Haul reset. Sellable bag items are worth " .. ns:MoneyText(worth) .. ".")
+    self:RefreshLive()
+end
+
 local function SignedMoney(copper)
     copper = math.floor(copper or 0)
     if copper < 0 then
@@ -1340,6 +1391,21 @@ function UI:RefreshSessionBar()
     self:RefreshWidget()
 end
 
+-- Fast path for loot, bags, and money. Does not rebuild farm ranking.
+function UI:RefreshLive()
+    if not self.frame then
+        return
+    end
+    if self.sessionPage and self.sessionPage:IsShown() then
+        self:RefreshSession()
+    else
+        self:RefreshSessionBar()
+    end
+    if self.status then
+        self.status:SetText(ns:ScanAgeText())
+    end
+end
+
 function UI:RefreshSession()
     if not self.sessionPage then
         return
@@ -1371,7 +1437,7 @@ function UI:RefreshSession()
         self.haulCard.value:SetText(ns:MoneyText(summary.haul))
         self.haulCard.value:SetTextColor(0.93, 0.82, 0.48)
     end
-    self.sessionNote:SetText("Haul is sellable session items still in your bags. Reset counts those bag items again.")
+    self.sessionNote:SetText("Reset haul recounts bag items you plan to sell. That total stays out of gold / hour.")
 
     local peak = 1
     for i = 1, #summary.trades do
@@ -1405,12 +1471,12 @@ function UI:RefreshSession()
     local lines = {
         { "Coin looted", ns:MoneyText(summary.coin) },
         { "Quest gold", ns:MoneyText(summary.quest) },
+        { "Mail gold", ns:MoneyText(summary.mail) },
         { "Other gold in", ns:MoneyText(summary.other) },
         { "Repairs", "-" .. ns:MoneyText(summary.repair) },
         { "Vendor buys", "-" .. ns:MoneyText(summary.buy) },
         { "Auction buys", "-" .. ns:MoneyText(summary.ahBuy) },
         { "Auction fees", "-" .. ns:MoneyText(summary.ahFee) },
-        { "Cash gained", SignedMoney(summary.cash) },
     }
     for i = 1, #(self.sessionLines or {}) do
         local slot = self.sessionLines[i]
@@ -1418,11 +1484,8 @@ function UI:RefreshSession()
         if line then
             slot.label:SetText(line[1])
             slot.value:SetText(line[2])
-            if i >= 4 and i <= 7 then
+            if i >= 5 and i <= 8 then
                 slot.value:SetTextColor(0.92, 0.48, 0.40)
-            elseif i == 8 then
-                local cr, cg, cb = SessionTone(summary.cash)
-                slot.value:SetTextColor(cr, cg, cb)
             else
                 slot.value:SetTextColor(0.86, 0.84, 0.76)
             end
@@ -1494,6 +1557,14 @@ function UI:Refresh()
     end
     selected = selected or best
     self.selected = selected
+    if self.goBtn then
+        self.goBtn.advice = selected
+        if selected then
+            self.goBtn:Enable()
+        else
+            self.goBtn:Disable()
+        end
+    end
 
     if selected then
         local guide = ns:GuideFor(selected.entry)
@@ -1570,7 +1641,6 @@ function UI:Refresh()
         else
             self.heroWhy:SetText("No auction prices yet. Showing vendor value until you scan.")
         end
-        self.goBtn:Enable()
         self:LayoutFarmCard()
     else
         self.heroTitle:SetText("No eligible farm yet")
@@ -1587,7 +1657,6 @@ function UI:Refresh()
         self.heroGold:SetText("")
         self.heroSteps:SetText("")
         self.heroWhy:SetText("Gold Farm ranks work this character can actually do.")
-        self.goBtn:Disable()
         self:LayoutFarmCard()
     end
 

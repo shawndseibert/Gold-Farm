@@ -1,6 +1,33 @@
 -- Gild/Profile.lua
 local _, ns = ...
 
+-- Secret checks must run before any compare. Forever rejects == on a secret number.
+function ns:IsSecret(value)
+    if issecretvalue then
+        local ok, secret = pcall(issecretvalue, value)
+        if not ok then
+            return true
+        end
+        if secret then
+            return true
+        end
+    end
+    if value ~= nil and canaccessvalue then
+        local ok, allowed = pcall(canaccessvalue, value)
+        if ok and not allowed then
+            return true
+        end
+    end
+    return false
+end
+
+function ns:SafeNumber(value)
+    if self:IsSecret(value) or value == nil or type(value) ~= "number" then
+        return nil
+    end
+    return value
+end
+
 local function ProfessionFromIndex(index)
     if not index then
         return nil
@@ -9,14 +36,15 @@ local function ProfessionFromIndex(index)
     if not name then
         return nil
     end
-    rank = rank or 0
-    rankModifier = rankModifier or 0
+    rank = ns:SafeNumber(rank) or 0
+    rankModifier = ns:SafeNumber(rankModifier) or 0
+    maxRank = ns:SafeNumber(maxRank) or 0
     return {
         name = name,
         rank = rank,
         modifier = rankModifier,
         skill = rank + rankModifier,
-        maxRank = maxRank or 0,
+        maxRank = maxRank,
         skillLine = skillLine,
     }
 end
@@ -47,8 +75,8 @@ function ns:ReadProfile()
     profile.className = className or ""
     profile.classFile = classFile or ""
     profile.classID = classID
-    profile.level = UnitLevel("player") or 1
-    profile.money = GetMoney() or 0
+    profile.level = ns:SafeNumber(UnitLevel("player")) or profile.level or 1
+    profile.money = ns:SafeNumber(GetMoney()) or profile.money or 0
     profile.gameMode = C_GameRules.GetActiveGameMode()
     profile.professions = profile.professions or {}
     wipe(profile.professions)
@@ -76,12 +104,21 @@ function ns:ReadProfile()
     return profile
 end
 
+local function AverageDamage(minDamage, maxDamage)
+    minDamage = ns:SafeNumber(minDamage)
+    maxDamage = ns:SafeNumber(maxDamage)
+    if not minDamage or not maxDamage then
+        return nil
+    end
+    return (minDamage + maxDamage) / 2
+end
+
 local function ReadStat(index)
     if C_Secrets and C_Secrets.ShouldUnitStatsBeSecret and C_Secrets.ShouldUnitStatsBeSecret() then
         return nil
     end
     local _, effective = UnitStat("player", index)
-    return effective
+    return ns:SafeNumber(effective)
 end
 
 local function ReadTalents(specIndex)
@@ -96,7 +133,7 @@ local function ReadTalents(specIndex)
                 column = column,
                 specializationIndex = specIndex,
             })
-            if info and info.selected and info.name and info.name ~= "" then
+            if info and not ns:IsSecret(info.selected) and info.selected and not ns:IsSecret(info.name) and info.name and info.name ~= "" then
                 names[#names + 1] = info.name
             end
         end
@@ -106,7 +143,7 @@ end
 
 function ns:ReadBuild(profile)
     profile = profile or self.profile or self:ReadProfile()
-    local specIndex = C_SpecializationInfo.GetSpecialization()
+    local specIndex = ns:SafeNumber(C_SpecializationInfo.GetSpecialization())
     profile.specIndex = specIndex
     profile.specName = nil
     profile.specRole = nil
@@ -114,10 +151,16 @@ function ns:ReadBuild(profile)
     profile.primaryStat = nil
     if specIndex then
         local _, specName, _, _, role, primaryStat, pointsSpent = C_SpecializationInfo.GetSpecializationInfo(specIndex, false, false)
-        profile.specName = specName
-        profile.specRole = role
-        profile.primaryStat = primaryStat
-        profile.talentPoints = pointsSpent or 0
+        if not ns:IsSecret(specName) then
+            profile.specName = specName
+        end
+        if not ns:IsSecret(role) then
+            profile.specRole = role
+        end
+        if not ns:IsSecret(primaryStat) then
+            profile.primaryStat = primaryStat
+        end
+        profile.talentPoints = ns:SafeNumber(pointsSpent) or 0
     end
     profile.talents = ReadTalents(specIndex)
     profile.strength = ReadStat(LE_UNIT_STAT_STRENGTH)
@@ -126,17 +169,17 @@ function ns:ReadBuild(profile)
     profile.intellect = ReadStat(LE_UNIT_STAT_INTELLECT)
     profile.spirit = ReadStat(LE_UNIT_STAT_SPIRIT)
     local minDamage, maxDamage = UnitDamage("player")
-    profile.meleeDamage = ((minDamage or 0) + (maxDamage or 0)) / 2
+    profile.meleeDamage = AverageDamage(minDamage, maxDamage) or profile.meleeDamage
     local _, rangedMin, rangedMax = UnitRangedDamage("player")
-    profile.rangedDamage = ((rangedMin or 0) + (rangedMax or 0)) / 2
-    profile.attackPower = UnitAttackPower("player") or 0
-    profile.rangedAttackPower = UnitRangedAttackPower("player") or 0
-    profile.crit = GetCritChance() or 0
-    profile.rangedCrit = GetRangedCritChance() or 0
-    profile.spellCrit = GetSpellCritChance() or 0
-    profile.spellHaste = UnitSpellHaste("player") or 0
+    profile.rangedDamage = AverageDamage(rangedMin, rangedMax) or profile.rangedDamage
+    profile.attackPower = ns:SafeNumber(UnitAttackPower("player")) or profile.attackPower or 0
+    profile.rangedAttackPower = ns:SafeNumber(UnitRangedAttackPower("player")) or profile.rangedAttackPower or 0
+    profile.crit = ns:SafeNumber(GetCritChance()) or profile.crit or 0
+    profile.rangedCrit = ns:SafeNumber(GetRangedCritChance()) or profile.rangedCrit or 0
+    profile.spellCrit = ns:SafeNumber(GetSpellCritChance()) or profile.spellCrit or 0
+    profile.spellHaste = ns:SafeNumber(UnitSpellHaste("player")) or profile.spellHaste or 0
     local _, runSpeed = GetUnitSpeed("player")
-    profile.runSpeed = runSpeed or 0
+    profile.runSpeed = ns:SafeNumber(runSpeed) or profile.runSpeed or 0
     return profile
 end
 

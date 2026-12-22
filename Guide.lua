@@ -395,7 +395,7 @@ local GUIDES = {
 }
 
 local function InCombat()
-    return C_RestrictedActions.InCombatLockdown()
+    return InCombatLockdown()
 end
 
 function ns:ItemLabel(itemID)
@@ -883,17 +883,35 @@ function ns:TakeMeThere(entry)
     end
 
     local pinned = false
-    if pinX and pinY and UiMapPoint and UiMapPoint.CreateFromCoordinates and C_Map.CanSetUserWaypointOnMap(mapID) then
-        local point = UiMapPoint.CreateFromCoordinates(mapID, pinX / 100, pinY / 100)
-        pinned = C_Map.SetUserWaypoint(point) and true or false
-        if pinned and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
-            C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+    local pinOK, pinErr = pcall(function()
+        if pinX and pinY and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(mapID) then
+            local point
+            if UiMapPoint and UiMapPoint.CreateFromCoordinates then
+                point = UiMapPoint.CreateFromCoordinates(mapID, pinX / 100, pinY / 100)
+            end
+            if point and C_Map.SetUserWaypoint then
+                pinned = C_Map.SetUserWaypoint(point) and true or false
+                if pinned and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                    C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+                end
+            end
+        elseif C_Map.ClearUserWaypoint then
+            C_Map.ClearUserWaypoint()
         end
-    elseif C_Map.ClearUserWaypoint then
-        C_Map.ClearUserWaypoint()
+    end)
+    if not pinOK then
+        self:Print("Could not set the map pin: " .. tostring(pinErr))
+        pinned = false
     end
 
-    C_Map.OpenWorldMap(mapID)
+    local mapOK, mapErr = pcall(C_Map.OpenWorldMap, mapID)
+    if not mapOK and OpenWorldMap then
+        mapOK, mapErr = pcall(OpenWorldMap, mapID)
+    end
+    if not mapOK then
+        self:Print("Could not open the map: " .. tostring(mapErr))
+        return false
+    end
 
     local steps = guide.steps or {}
     self:Print(entry.title .. " in " .. entry.zone .. ".")
@@ -921,7 +939,7 @@ function ns:TakeMeThere(entry)
         self:Print(i .. ". " .. steps[i])
     end
     if self.UI and self.UI.frame and self.UI.frame:IsShown() then
-        self.UI:Refresh()
+        pcall(self.UI.Refresh, self.UI)
     end
     return true
 end

@@ -4,7 +4,7 @@
 
 Personal gold-per-hour advisor for **WoW: Forever** (Interface `16001`).
 
-Gold Farm reads your character, scans the auction house you are standing at, and ranks farms you can actually run. It does not depend on AHDB. AHDB is a price historian; Gold Farm is the "what should I do this hour" layer.
+Gold Farm reads your character, prices the auction house you are standing at, and ranks farms you can actually run. If AHDB is loaded, Gold Farm uses that scan instead of starting a second one. Gold Farm is the "what should I do this hour" layer.
 
 The AddOns folder stays `Gild` so the local install and saved scans in `GildDB` keep working. In game the addon is named Gold Farm.
 
@@ -29,9 +29,9 @@ Local testing still uses the linked folder. Keep that local copy ignored in WowU
 ## Use
 
 1. Open Gold Farm from OneForAll's plugins tab, the minimap AddOns menu, the Gold Farm logo, or `/gf`. Drag the logo wherever you want. `/gf coin` puts it back on the right edge.
-2. Open your faction auction house. Gold Farm starts a scan on its own.
+2. Open your faction auction house. If AHDB is loaded, Gold Farm waits for that scan and prices from it. Otherwise Gold Farm starts its own scan.
 3. Click **Scan AH** or type `/gf scan` to scan again.
-4. Forever allows one full scan about every 15 minutes. If another addon already loaded the auction list, Gold Farm reads that list and still finishes.
+4. Forever allows one full scan about every 15 minutes, shared by every addon. If AHDB or OneForAll already started that scan, Gold Farm reads the same list and does not start another.
 
 The hero card is the best current option for this character. Gold per hour is an estimate: the price that sells soon, after the 5% faction cut, times how many of that item the camp can actually produce, then reduced when that item sells slowly. Cloth uses the Questie drop chance and spawn count. Herbs and ore use the node count in that zone. A cheap cloth that drops often can beat a dearer item that rarely drops. A cheaper item that sells at once can beat a dearer item that sits. It is not gold already waiting in a bag or mailbox. Herbalism, mining, skinning, cloth, and fishing all use the same ranking. A kill farm can count more than one drop from the same mobs, such as Wetlands raptors for Medium Leather and Raptor Eggs. Kill pace uses character level against the mob levels, specialization role, and run speed. Local NPC data has spawn counts and levels. It does not store respawn timers. The Session tab tracks this play stretch: projected haul by skinning, fishing, herbalism, mining, cloth, and other loot, plus coin, quest gold, repairs, buys, and auction fees. Best pickups lists the three session items still in your bags with the highest projected value. Haul, trade rows, and those pickups drop when that loot is sold, banked, or listed. Vendor gold and mail gold move into the session total. Projected gold includes unsold loot. Cash gained is the change in your purse. A gain reads as ahead. A loss reads as behind. The Session tab has a Reset session button. Click it, then click Confirm reset, to start a new session. Sellable items already in your bags are counted in that new session. The session also resets after 4 hours logged out. Farm ranking does not use the session. Click the top banner to collapse or expand the panel. The collapse button does the same. Collapse shrinks the panel from the bottom and leaves the top banner. The collapsed banner fades out at the bottom, keeps a border on the top and sides, and shows the live session gold, gold per hour, and ahead or behind. That collapsed banner comes back the next time you log in, and it shows the Gold Farm logo in place of the title. Click the banner again to open the full panel. Light Leather counts toward Skinning even when that leather is not one of the ranked farms. Raw fish and other fishing catches count toward Fishing. Bread and other food stay in Other loot. The Flips tab, Auction House Flip, lists the current flips with item icons, buy price, the sell-soon price after the cut, profit, listed supply, and sale speed. The list scrolls. A flip has to beat the price buyers can already pay, not a higher market average. A scan cannot see completed sales, so sell time stays unknown until a second full scan shows how many units left the listings.
 
@@ -53,4 +53,4 @@ Auction scans cannot see completed sales. Listed quantity is supply, not demand.
 - `/gf session` open the Session tab
 - `/gf mini` collapse the panel into the session widget
 - Click the top banner to collapse or expand Gold Farm
-- Opening the auction house starts a scan automatically
+- Opening the auction house starts a scan, or uses the AHDB scan when that addon is loaded

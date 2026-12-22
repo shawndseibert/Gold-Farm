@@ -61,6 +61,18 @@ local function RefreshIfShown()
     end
 end
 
+-- Bag, loot, and money fire often. Rebuild only the session numbers, not the full farm rank.
+local function RefreshSessionLive()
+    if not ns.UI then
+        return
+    end
+    if ns.UI.frame and ns.UI.frame:IsShown() then
+        ns.UI:RefreshLive()
+    elseif ns.UI.widget and ns.UI.widget:IsShown() then
+        ns.UI:RefreshWidget()
+    end
+end
+
 ns:RegisterEvent("ADDON_LOADED", function(loadedAddon)
     if loadedAddon ~= addonName then
         return
@@ -75,12 +87,17 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns:ReadProfile()
     ns:CatalogItemIDs()
     ns:InitScanSession()
+    ns:HookAHDB()
     ns:StartSession()
     ns:DropNames()
     if ns.db.enabled then
         ns.UI:RestoreOnLogin()
         ns:ShowLauncher()
-        ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house starts a scan.")
+        if ns:HasAHDB() then
+            ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house uses the AHDB scan.")
+        else
+            ns:Print("loaded. Open it from OneForAll, the minimap AddOns menu, or /gf. Opening the auction house starts a scan.")
+        end
     end
 end)
 
@@ -144,7 +161,7 @@ ns:RegisterEvent("MAIL_CLOSED", function()
 end)
 
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
-    RefreshIfShown()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
@@ -167,7 +184,7 @@ end)
 
 ns:RegisterEvent("CHAT_MSG_LOOT", function(text, _, _, _, _, _, _, _, _, _, _, guid)
     ns:OnSessionLoot(text, guid)
-    RefreshIfShown()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("CHAT_MSG_MONEY", function()
@@ -176,12 +193,12 @@ end)
 
 ns:RegisterEvent("PLAYER_MONEY", function()
     ns:OnSessionMoney()
-    RefreshIfShown()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("QUEST_TURNED_IN", function(_, _, moneyReward)
     ns:OnSessionQuest(moneyReward)
-    RefreshIfShown()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("MERCHANT_SHOW", function()
@@ -206,7 +223,7 @@ end)
 
 ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
     ns:OnSessionItemInfo()
-    RefreshIfShown()
+    RefreshSessionLive()
 end)
 
 SLASH_GILD1 = "/gf"
