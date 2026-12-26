@@ -79,6 +79,71 @@ function ns:NetAHPrice(itemID)
     return 0, "none"
 end
 
+-- Farm ranking mixes the scan median with the sell-soon wall.
+-- Median resists a one-scan spike. If the wall crashes under that mix, follow the crash.
+-- A sell-soon spike above the mix is not chased.
+function ns:FarmGrossPrice(itemID)
+    local row = self:ItemPrice(itemID)
+    if not row then
+        return 0
+    end
+    local sell = row.sell or row.market or 0
+    local median = row.median or row.market or 0
+    if sell <= 0 and median <= 0 then
+        return 0
+    end
+    if sell <= 0 then
+        return median
+    end
+    if median <= 0 then
+        return sell
+    end
+    local mixed = math.floor((median * 0.60) + (sell * 0.40) + 0.5)
+    if sell < mixed then
+        return sell
+    end
+    return mixed
+end
+
+function ns:FarmUnitPrice(itemID)
+    local gross = self:FarmGrossPrice(itemID)
+    local vendor = self:VendorPrice(itemID)
+    if gross > 0 then
+        local auction = math.floor(gross * (1 - ns.AH_CUT))
+        if vendor > auction then
+            return vendor, "vendor"
+        end
+        return auction, "ah"
+    end
+    if vendor > 0 then
+        return vendor, "vendor"
+    end
+    return 0, "none"
+end
+
+-- True when a vendor sale pays at least as much as the auction sell-soon price after the cut.
+-- An item with no auction price on the last scan stays unmarked.
+function ns:ShouldVendor(itemID)
+    if not itemID then
+        return false
+    end
+    local vendor = self:VendorPrice(itemID)
+    if vendor <= 0 then
+        C_Item.RequestLoadItemDataByID(itemID)
+        return false
+    end
+    local row = self:ItemPrice(itemID)
+    if not row then
+        return false
+    end
+    local unit = row.sell or row.market or row.median or 0
+    if unit <= 0 then
+        return false
+    end
+    local auction = math.floor(unit * (1 - ns.AH_CUT))
+    return auction <= vendor
+end
+
 -- Session haul uses the better of vendor and the auction price after the cut.
 -- A listing under vendor is not the soon sale.
 function ns:HaulUnitPrice(itemID)
@@ -266,6 +331,9 @@ local function FinishScan()
         ))
     end
     RefreshScanUI()
+    if ns.RefreshBagMarks then
+        ns:RefreshBagMarks()
+    end
 end
 
 local function ProcessChunk()
@@ -588,6 +656,9 @@ local function ImportAHDBPrices()
     ns:FindFlips()
     ns:Print(string.format("Using AHDB prices for %d items. Flip depth needs a live AHDB scan.", priced))
     RefreshScanUI()
+    if ns.RefreshBagMarks then
+        ns:RefreshBagMarks()
+    end
     return true
 end
 

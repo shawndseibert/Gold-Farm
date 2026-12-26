@@ -1576,18 +1576,16 @@ function UI:Refresh()
         end
         self.heroZone:SetText(selected.entry.zone .. (spot and ("  ·  " .. spot) or ""))
         self:ShowFarmCard(selected.entry)
-        local pace = ns:ClassPace()
-        if selected.entry.kind == "fish" then
-            pace = 1
-        end
+        local pace = ns:FarmPace(selected.entry, ns:ClassPace())
+        local shown = selected.shown or selected.entry.items
         for i = 1, 2 do
             local button = self.itemButtons[i]
-            local item = selected.entry.items[i]
+            local item = shown[i]
             if item then
                 SetItemButton(button, item.id)
                 button.name:SetText(ns:ItemLabel(item.id))
-                local unit = ns:NetAHPrice(item.id)
-                local hourly = ns:HourlyYield(selected.entry, item, pace)
+                local unit = ns:FarmUnitPrice(item.id)
+                local hourly = item.hourly or ns:HourlyYield(selected.entry, item, pace)
                 local count = math.floor(hourly + 0.5)
                 local price = ns:ItemPrice(item.id)
                 if unit > 0 and price then
@@ -1644,7 +1642,7 @@ function UI:Refresh()
         self:LayoutFarmCard()
     else
         self.heroTitle:SetText("No eligible farm yet")
-        self.heroZone:SetText("Train a gathering skill or reach a higher level.")
+        self.heroZone:SetText("Train the needed skill, or reach a zone and level you can farm.")
         self.heroDrop:SetText("")
         self:HideMobRows()
         for i = 1, 2 do
@@ -1677,7 +1675,8 @@ function UI:Refresh()
             row:Show()
             row.advice = item.advice
             row.rank:SetText(tostring(item.rank))
-            SetItemButton(row.item, item.advice.entry.items[1] and item.advice.entry.items[1].id)
+            local icon = item.advice.shown and item.advice.shown[1] or (item.advice.entry.items[1])
+            SetItemButton(row.item, icon and icon.id)
             row.title:SetText(item.advice.entry.title)
             row.zone:SetText(item.advice.entry.zone)
             row.gold:SetText(ns:MoneyText(item.advice.gph))
@@ -1699,10 +1698,16 @@ function UI:Refresh()
     else
         ledger[#ledger + 1] = { label = "Auction House Flip", value = "Open AHF for the scan." }
     end
-    if bagTip then
+    if bagTip and (bagTip.vendorStacks or 0) > 0 then
+        ledger[#ledger + 1] = {
+            label = "Vendor these",
+            value = bagTip.vendorStacks .. " stacks, " .. ns:MoneyText(bagTip.vendorCopper),
+        }
+    end
+    if bagTip and (bagTip.extra or 0) > 0 then
         ledger[#ledger + 1] = { label = "Bags over vendor", value = ns:MoneyText(bagTip.extra) }
         ledger[#ledger + 1] = { label = "Best bag stack", value = bagTip.bestName }
-    else
+    elseif not bagTip or (bagTip.vendorStacks or 0) <= 0 then
         ledger[#ledger + 1] = { label = "Bags", value = "Nothing beats vendor after the cut." }
     end
     for i = 1, LEDGER_ROWS do

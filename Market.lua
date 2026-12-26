@@ -168,32 +168,38 @@ function ns:SaleSpeed(row, hourly)
     if not row then
         return 0.35
     end
+    -- Listing count is supply. It only proves the item is on the house, not that it sells.
     local listings = row.listings or 0
     local qty = row.qty or 0
-    local sale = 0.28
-    if listings >= 40 and qty >= 200 then
-        sale = 0.95
-    elseif listings >= 15 and qty >= 60 then
-        sale = 0.80
-    elseif listings >= 6 and qty >= 20 then
-        sale = 0.62
-    elseif listings >= 3 then
-        sale = 0.45
+    local sale = 0.40
+    if listings >= 4 then
+        sale = 0.55
+    end
+    if listings >= 12 then
+        sale = 0.68
     end
 
     local sold = row.soldPerHour
     hourly = hourly or 0
-    if sold and sold > 0 and hourly > 0 then
-        if sold >= hourly then
-            sale = math.max(sale, 0.92)
-        elseif sold >= hourly * 0.25 then
-            sale = math.max(sale, 0.75)
-        else
-            sale = math.min(sale, 0.55)
+    if sold ~= nil then
+        if sold <= 0 then
+            sale = math.min(sale, 0.42)
+        elseif hourly > 0 then
+            if sold >= hourly then
+                sale = 0.92
+            elseif sold >= hourly * 0.25 then
+                sale = 0.75
+            else
+                sale = 0.50
+            end
+        elseif sold > 0 then
+            sale = math.max(sale, 0.70)
         end
-        if qty > sold * 8 then
+        if sold > 0 and qty > sold * 8 then
             sale = sale * 0.80
         end
+    elseif qty > 400 and listings >= 40 then
+        sale = math.min(sale, 0.62)
     end
 
     if sale > 1 then

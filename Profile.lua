@@ -2,21 +2,16 @@
 local _, ns = ...
 
 -- Secret checks must run before any compare. Forever rejects == on a secret number.
+-- canaccessvalue checks the immediate caller, so it has to be called directly.
 function ns:IsSecret(value)
-    if issecretvalue then
-        local ok, secret = pcall(issecretvalue, value)
-        if not ok then
-            return true
-        end
-        if secret then
-            return true
-        end
+    if value == nil then
+        return false
     end
-    if value ~= nil and canaccessvalue then
-        local ok, allowed = pcall(canaccessvalue, value)
-        if ok and not allowed then
-            return true
-        end
+    if issecretvalue and issecretvalue(value) then
+        return true
+    end
+    if canaccessvalue and not canaccessvalue(value) then
+        return true
     end
     return false
 end

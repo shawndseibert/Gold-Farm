@@ -2,7 +2,7 @@
 ## Title: Gold Farm
 ## Notes: Personal gold-per-hour advisor for WoW Forever.
 ## Author: Shawn
-## Version: 0.1.34
+## Version: 0.1.42
 ## SavedVariables: GildDB
 ## IconTexture: Interface\AddOns\Gild\Logo
 ## OptionalDeps: OneForAll, AuctionDB
@@ -16,6 +16,7 @@ Drops.lua
 Guide.lua
 Profile.lua
 Prices.lua
+Bags.lua
 Market.lua
 Ledger.lua
 Fish.lua

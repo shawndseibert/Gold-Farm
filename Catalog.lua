@@ -1,6 +1,7 @@
 -- Gild/Catalog.lua
--- Farm catalog. Item IDs are Classic-era trade goods that exist on Forever.
+-- Farm catalog. Item IDs are Forever trade goods confirmed from local client data.
 -- Yields are conservative hourly estimates, not measured drop tables.
+-- Scarce items keep the catalog hourly count. Node counts overstate rare herbs.
 local _, ns = ...
 
 ns.AH_CUT = 0.05
@@ -12,8 +13,13 @@ ns.SKILL = {
     SKINNING = 393,
 }
 
+-- Black Lotus stays scarce after the 17 Dec 2026 herb hotfix.
+ns.SCARCE_ITEMS = {
+    [13468] = true,
+}
+
 -- Each yield is units per hour at a steady pace. The advisor multiplies by
--- the fast-sale auction price after the faction house cut, then by how readily
+-- the mixed farm price after the faction house cut, then by how readily
 -- that item sells. Yields stay estimates. Fishing uses the Fishing rank from
 -- GetProfessions, not a guessed skill line id.
 -- Fish zones come from OneForAll reagent sources. Zone fishing floors come
@@ -93,6 +99,55 @@ ns.CATALOG = {
         minLevel = 48,
         items = {
             { id = 8846, perHour = 32 },
+        },
+    },
+    {
+        id = "herb-gromsblood-blasted",
+        kind = "gather",
+        title = "Gromsblood loop",
+        zone = "Blasted Lands",
+        skillLine = 182,
+        minSkill = 250,
+        minLevel = 50,
+        items = {
+            { id = 8846, perHour = 32 },
+        },
+    },
+    {
+        id = "herb-hyjal",
+        kind = "gather",
+        title = "Hyjal herb circuit",
+        zone = "Mount Hyjal",
+        skillLine = 182,
+        minSkill = 300,
+        minLevel = 60,
+        items = {
+            { id = 248823, perHour = 34 },
+            { id = 248821, perHour = 34 },
+        },
+    },
+    {
+        id = "herb-wintersbite",
+        kind = "gather",
+        title = "Wintersbite loop",
+        zone = "Alterac Mountains",
+        skillLine = 182,
+        minSkill = 195,
+        minLevel = 39,
+        items = {
+            { id = 3819, perHour = 36 },
+        },
+    },
+    {
+        id = "herb-grave-moss-duskwood",
+        kind = "gather",
+        title = "Grave Moss loop",
+        zone = "Duskwood",
+        skillLine = 182,
+        minSkill = 120,
+        minLevel = 24,
+        items = {
+            { id = 3369, perHour = 28 },
         },
     },
     {
@@ -193,6 +248,55 @@ ns.CATALOG = {
         items = {
             { id = 10620, perHour = 52 },
             { id = 12363, perHour = 2 },
+        },
+    },
+    {
+        id = "mine-thorium-bs",
+        kind = "gather",
+        title = "Thorium loop",
+        zone = "Burning Steppes",
+        skillLine = 186,
+        minSkill = 245,
+        minLevel = 50,
+        items = {
+            { id = 10620, perHour = 52 },
+            { id = 12363, perHour = 2 },
+        },
+    },
+    {
+        id = "mine-heavy-thorium-hyjal",
+        kind = "gather",
+        title = "Heavy Thorium loop",
+        zone = "Mount Hyjal",
+        skillLine = 186,
+        minSkill = 300,
+        minLevel = 60,
+        items = {
+            { id = 248815, perHour = 48 },
+        },
+    },
+    {
+        id = "mine-truesilver-alterac",
+        kind = "gather",
+        title = "Truesilver loop",
+        zone = "Alterac Mountains",
+        skillLine = 186,
+        minSkill = 230,
+        minLevel = 40,
+        items = {
+            { id = 7911, perHour = 18 },
+        },
+    },
+    {
+        id = "mine-gold-arathi",
+        kind = "gather",
+        title = "Gold Ore loop",
+        zone = "Arathi Highlands",
+        skillLine = 186,
+        minSkill = 155,
+        minLevel = 30,
+        items = {
+            { id = 2776, perHour = 28 },
         },
     },
     {
@@ -303,6 +407,32 @@ ns.CATALOG = {
         mobMax = 58,
         items = {
             { id = 14047, perHour = 80 },
+        },
+    },
+    {
+        id = "cloth-felcloth-azshara",
+        kind = "farm",
+        title = "Farm Felcloth",
+        zone = "Azshara",
+        minLevel = 45,
+        kill = true,
+        mobMin = 45,
+        mobMax = 53,
+        items = {
+            { id = 14256, perHour = 18 },
+        },
+    },
+    {
+        id = "farm-air-desolace",
+        kind = "farm",
+        title = "Farm Elemental Air",
+        zone = "Desolace",
+        minLevel = 30,
+        kill = true,
+        mobMin = 32,
+        mobMax = 37,
+        items = {
+            { id = 7069, perHour = 12 },
         },
     },
     {
@@ -476,6 +606,24 @@ function ns:CatalogItemIDs()
         local items = ns.CATALOG[i].items
         for j = 1, #items do
             seen[items[j].id] = true
+        end
+    end
+    if ns.LOOT then
+        for _, extras in pairs(ns.LOOT) do
+            for i = 1, #extras do
+                seen[extras[i].id] = true
+            end
+        end
+    end
+    if ns.GRINDS then
+        for _, grind in pairs(ns.GRINDS) do
+            local npcs = grind.npcs or {}
+            for i = 1, #npcs do
+                local loot = npcs[i].loot or {}
+                for j = 1, #loot do
+                    seen[loot[j][1]] = true
+                end
+            end
         end
     end
     ns.catalogIDs = seen

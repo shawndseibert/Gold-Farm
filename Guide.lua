@@ -41,6 +41,15 @@ local ITEM_NAMES = {
     [2319] = "Medium Leather",
     [3685] = "Raptor Egg",
     [13760] = "Raw Sunscale Salmon",
+    [3369] = "Grave Moss",
+    [3819] = "Wintersbite",
+    [2776] = "Gold Ore",
+    [7911] = "Truesilver Ore",
+    [14256] = "Felcloth",
+    [7069] = "Elemental Air",
+    [248823] = "Marefoil",
+    [248821] = "Demonsage",
+    [248815] = "Heavy Thorium Ore",
 }
 
 -- mapID is the Forever uiMapID. x/y are map percentages when a spot is known.
@@ -52,7 +61,7 @@ local GUIDES = {
         spot = "Hillsbrad Fields",
         steps = {
             "Follow the pin to Hillsbrad Fields, near Farmer Ray.",
-            "Kill the humanoids there and loot Wool Cloth. Skin beasts too.",
+            "Kill the humanoids there and loot Wool Cloth and the other drops that sell. Skin beasts too.",
             "List the cloth. This gold is an hour of farming, not gold already waiting.",
         },
     },
@@ -63,7 +72,7 @@ local GUIDES = {
         spot = "Kolkar camps",
         steps = {
             "Follow the pin to the Kolkar camps on the east side of Desolace.",
-            "Kill the Kolkar there and loot Silk Cloth.",
+            "Kill the Kolkar there and loot Silk Cloth and the other drops that sell.",
             "List the silk. This gold is an hour of farming, after the house cut.",
         },
     },
@@ -76,6 +85,24 @@ local GUIDES = {
             "Go to Tanaris and follow the pin to the Wastewander camps northeast of Gadgetzan.",
             "Kill the Wastewander humanoids and loot Mageweave Cloth.",
             "List the cloth on the auction house. The gold figure is an hour of that farm after the house cut.",
+        },
+    },
+    ["cloth-felcloth-azshara"] = {
+        mapID = 1447,
+        spot = "Legashi camps",
+        steps = {
+            "Go to Azshara and follow the pin to the Legashi camps.",
+            "Kill the satyrs and Fel Interlopers there and loot Felcloth.",
+            "List the cloth on the auction house. The gold figure is an hour of that farm after the house cut.",
+        },
+    },
+    ["farm-air-desolace"] = {
+        mapID = 1443,
+        spot = "Desolace whirlwinds",
+        steps = {
+            "Go to Desolace and follow the pin to the whirlwind camps.",
+            "Kill the Whirlwind elementals and loot Elemental Air.",
+            "List the air on the auction house. The gold figure is an hour of that farm after the house cut.",
         },
     },
     ["cloth-runecloth"] = {
@@ -200,6 +227,42 @@ local GUIDES = {
             "List the herbs on the auction house. The gold figure is an hour of picking after the house cut.",
         },
     },
+    ["herb-gromsblood-blasted"] = {
+        mapID = 1419,
+        spot = "Blasted Lands Gromsblood",
+        steps = {
+            "Go to the Blasted Lands, turn on Find Herbs, and follow the pin.",
+            "Loop the zone and pick Gromsblood. Herbalism 250 or higher is required.",
+            "List the herbs on the auction house. The gold figure is an hour of picking after the house cut.",
+        },
+    },
+    ["herb-hyjal"] = {
+        mapID = 2482,
+        spot = "Mount Hyjal herbs",
+        steps = {
+            "Go to Mount Hyjal, turn on Find Herbs, and follow the pin.",
+            "Loop the fel patches and pick Marefoil and Demonsage. Herbalism 300 or higher is required.",
+            "List the herbs on the auction house. The gold figure is an hour of picking after the house cut.",
+        },
+    },
+    ["herb-wintersbite"] = {
+        mapID = 1416,
+        spot = "Alterac Wintersbite",
+        steps = {
+            "Go to the Alterac Mountains, turn on Find Herbs, and follow the pin.",
+            "Loop the snow and pick Wintersbite. Herbalism 195 or higher is required.",
+            "List the herbs on the auction house. The gold figure is an hour of picking after the house cut.",
+        },
+    },
+    ["herb-grave-moss-duskwood"] = {
+        mapID = 1431,
+        spot = "Duskwood Grave Moss",
+        steps = {
+            "Go to Duskwood, turn on Find Herbs, and follow the pin to a graveyard.",
+            "Pick Grave Moss around the crypts. Herbalism 120 or higher is required.",
+            "List the herbs on the auction house. The gold figure is an hour of picking after the house cut.",
+        },
+    },
     ["herb-dreamfoil-ungoro"] = {
         mapID = 1449,
         spot = "Un'Goro herbs",
@@ -296,6 +359,42 @@ local GUIDES = {
             "Go to Winterspring and turn on Find Minerals.",
             "Loop the zone and mine Small Thorium Veins. Mining 245 or higher is required. Rich veins need 275.",
             "List the ore and any Arcane Crystals. The gold figure is an hour of mining after the house cut.",
+        },
+    },
+    ["mine-thorium-bs"] = {
+        mapID = 1428,
+        spot = "Burning Steppes thorium",
+        steps = {
+            "Go to the Burning Steppes and turn on Find Minerals.",
+            "Loop the zone and mine Thorium Veins. Mining 245 or higher is required. Rich veins need 275.",
+            "List the ore and any Arcane Crystals. The gold figure is an hour of mining after the house cut.",
+        },
+    },
+    ["mine-heavy-thorium-hyjal"] = {
+        mapID = 2482,
+        spot = "Mount Hyjal Heavy Thorium",
+        steps = {
+            "Go to Mount Hyjal and turn on Find Minerals.",
+            "Loop the valley walls and mine Heavy Thorium Veins. Mining 300 or higher is required.",
+            "List the ore on the auction house. The gold figure is an hour of mining after the house cut.",
+        },
+    },
+    ["mine-truesilver-alterac"] = {
+        mapID = 1416,
+        spot = "Alterac Truesilver",
+        steps = {
+            "Go to the Alterac Mountains and turn on Find Minerals.",
+            "Loop the zone and mine Truesilver Deposits. Mining 230 or higher is required.",
+            "List the ore on the auction house. The gold figure is an hour of mining after the house cut.",
+        },
+    },
+    ["mine-gold-arathi"] = {
+        mapID = 1417,
+        spot = "Arathi Gold Veins",
+        steps = {
+            "Go to the Arathi Highlands and turn on Find Minerals.",
+            "Loop the zone and mine Gold Veins. Mining 155 or higher is required.",
+            "List the ore on the auction house. The gold figure is an hour of mining after the house cut.",
         },
     },
     ["fish-blackmouth"] = {
@@ -402,11 +501,237 @@ function ns:ItemLabel(itemID)
     return ITEM_NAMES[itemID] or C_Item.GetItemInfo(itemID) or ("item " .. tostring(itemID))
 end
 
-local function DropData(entry)
-    if not entry or not ns.DROPS then
+local lootViews = {}
+local grindViews = {}
+local KILL_DENSITY_REF = 147
+local KILLS_AT_WOOL = 60 / 0.438758
+
+local function PlayerLevel()
+    local profile = ns.profile
+    if profile and profile.level then
+        return profile.level
+    end
+    return 1
+end
+
+local function NpcFightable(npc, level)
+    local rank = npc.rank or 0
+    if rank == 2 or rank == 3 or rank == 4 then
+        return false
+    end
+    if (npc.spawns or 0) <= 1 then
+        return false
+    end
+    if npc.min and level + 2 < npc.min then
+        return false
+    end
+    return true
+end
+
+function ns:GrindView(entry)
+    if not entry or not entry.grind or not entry.mapID or not ns.GRINDS then
         return nil
     end
-    return ns.DROPS[entry.id]
+    local grind = ns.GRINDS[entry.mapID]
+    if not grind then
+        return nil
+    end
+    local level = PlayerLevel()
+    local cached = grindViews[entry.mapID]
+    if cached and cached.level == level then
+        return cached.view
+    end
+
+    local itemsByID = {}
+    local order = {}
+    local spawns = 0
+    local mobMin, mobMax = nil, nil
+    local npcs = grind.npcs or {}
+    for i = 1, #npcs do
+        local npc = npcs[i]
+        if NpcFightable(npc, level) then
+            spawns = spawns + (npc.spawns or 0)
+            if npc.min and (not mobMin or npc.min < mobMin) then
+                mobMin = npc.min
+            end
+            if npc.max and (not mobMax or npc.max > mobMax) then
+                mobMax = npc.max
+            end
+            local loot = npc.loot or {}
+            for j = 1, #loot do
+                local itemID = loot[j][1]
+                local rate = loot[j][2]
+                local item = itemsByID[itemID]
+                if not item then
+                    item = {
+                        id = itemID,
+                        name = self:ItemLabel(itemID),
+                        rate = 0,
+                        weighted = 0,
+                        loot = true,
+                        npcs = {},
+                    }
+                    itemsByID[itemID] = item
+                    order[#order + 1] = item
+                end
+                item.weighted = item.weighted + ((rate or 0) * (npc.spawns or 0))
+                item.npcs[#item.npcs + 1] = {
+                    id = npc.id,
+                    name = npc.name,
+                    typeID = npc.typeID,
+                    typeName = npc.typeName,
+                    rate = rate,
+                    spawns = npc.spawns,
+                    rank = npc.rank,
+                    min = npc.min,
+                }
+            end
+        end
+    end
+    if spawns <= 0 or #order == 0 then
+        grindViews[entry.mapID] = { level = level, view = nil }
+        return nil
+    end
+    for i = 1, #order do
+        order[i].rate = order[i].weighted / spawns
+        order[i].spawns = spawns
+        order[i].weighted = nil
+    end
+    table.sort(order, function(a, b)
+        if a.rate == b.rate then
+            return (a.name or "") < (b.name or "")
+        end
+        return a.rate > b.rate
+    end)
+
+    local camps = {}
+    local sourceCamps = grind.camps or {}
+    for i = 1, #sourceCamps do
+        local camp = sourceCamps[i]
+        if not camp.min or level + 2 >= camp.min then
+            camps[#camps + 1] = camp
+        end
+    end
+    if #camps == 0 then
+        camps = sourceCamps
+    end
+
+    local view = {
+        source = "Dropped by",
+        items = order,
+        camps = camps,
+        spawns = spawns,
+        mobMin = mobMin,
+        mobMax = mobMax,
+    }
+    grindViews[entry.mapID] = { level = level, view = view }
+    entry.mobMin = mobMin
+    entry.mobMax = mobMax
+    return view
+end
+
+local function KillLootView(entry, drop)
+    local extras = ns.LOOT and ns.LOOT[entry.id]
+    if not extras or #extras == 0 then
+        return drop
+    end
+    local cached = lootViews[entry.id]
+    if cached then
+        return cached
+    end
+    local items = {}
+    local sourceItems = drop.items or {}
+    for i = 1, #sourceItems do
+        items[#items + 1] = sourceItems[i]
+    end
+    for i = 1, #extras do
+        local extra = extras[i]
+        items[#items + 1] = {
+            id = extra.id,
+            name = extra.name,
+            rate = extra.rate,
+            spawns = extra.spawns,
+            loot = true,
+            npcs = extra.npcs,
+        }
+    end
+    local view = {
+        source = drop.source,
+        items = items,
+        camps = drop.camps,
+    }
+    lootViews[entry.id] = view
+    return view
+end
+
+local function DropData(entry)
+    if not entry then
+        return nil
+    end
+    if entry.grind then
+        return ns:GrindView(entry)
+    end
+    if not ns.DROPS then
+        return nil
+    end
+    local drop = ns.DROPS[entry.id]
+    if not drop then
+        return nil
+    end
+    if drop.source == "Dropped by" or drop.source == "Skinned or looted from" then
+        return KillLootView(entry, drop)
+    end
+    return drop
+end
+
+function ns:FarmSpawnCount(entry)
+    local drop = DropData(entry)
+    if not drop then
+        return 0
+    end
+    if drop.spawns and drop.spawns > 0 then
+        return drop.spawns
+    end
+    local spawns = 0
+    local items = drop.items or {}
+    for i = 1, #items do
+        local itemSpawns = items[i].spawns
+        if itemSpawns and itemSpawns > spawns then
+            spawns = itemSpawns
+        end
+    end
+    if spawns > 0 then
+        return spawns
+    end
+    local seen = {}
+    for i = 1, #items do
+        local npcs = items[i].npcs or {}
+        for j = 1, #npcs do
+            local npc = npcs[j]
+            if npc.id and not seen[npc.id] and (npc.spawns or 0) > 1 then
+                local rank = npc.rank or 0
+                if rank ~= 2 and rank ~= 3 and rank ~= 4 then
+                    seen[npc.id] = true
+                    spawns = spawns + npc.spawns
+                end
+            end
+        end
+    end
+    return spawns
+end
+
+function ns:FarmKills(entry, pace)
+    local spawns = self:FarmSpawnCount(entry)
+    if spawns <= 0 then
+        return 0
+    end
+    local density = spawns / KILL_DENSITY_REF
+    if density < 0.5 then
+        density = 0.5
+    elseif density > 2 then
+        density = 2
+    end
+    return KILLS_AT_WOOL * density * (pace or 1)
 end
 
 local function NpcType(npc)
@@ -442,6 +767,14 @@ function ns:DropNames()
                 for j = 1, #npcs do
                     names[npcs[j].name] = true
                 end
+            end
+        end
+    end
+    if ns.GRINDS then
+        for _, grind in pairs(ns.GRINDS) do
+            local npcs = grind.npcs or {}
+            for i = 1, #npcs do
+                names[npcs[i].name] = true
             end
         end
     end
@@ -718,7 +1051,9 @@ function ns:FarmCard(entry, limit)
         targets[i] = ranked[i]
     end
     local note = "Best drops"
-    if entry.id == "skin-wetlands-raptors" then
+    if entry.grind then
+        note = "Best grind targets"
+    elseif entry.id == "skin-wetlands-raptors" then
         note = "Best raptor camps"
     elseif skinning then
         note = "Best skinning targets"
@@ -751,6 +1086,17 @@ function ns:GuideFor(entry)
     if not entry then
         return nil
     end
+    if entry.grind then
+        return {
+            mapID = entry.mapID,
+            spot = entry.zone,
+            steps = {
+                "Follow the pin to a camp in " .. (entry.zone or "this zone") .. ".",
+                "Kill the listed mobs and loot every drop that sells.",
+                "The gold figure adds the recorded Questie drops from those mobs.",
+            },
+        }
+    end
     return GUIDES[entry.id]
 end
 
@@ -768,26 +1114,45 @@ local function DropItem(entry, itemID)
     return drop, nil
 end
 
--- Cloth yield uses the Questie drop chance and farmable spawn count.
+-- Cloth and other drop farms use the Questie drop chance and farmable spawn count.
 -- Wool stays near the old 60-an-hour estimate, and denser or richer camps scale from that.
 -- Herb and vein yield uses the Questie node count in that zone, capped so the figure stays an estimate.
+-- Common herbs use the 17 Dec 2026 doubling. Black Lotus stays on the catalog count.
 -- Skinning leather and fishing keep the catalog estimate. Leather loot chance is not the skinning yield.
+function ns:IsScarceItem(itemID)
+    return ns.SCARCE_ITEMS and ns.SCARCE_ITEMS[itemID] and true or false
+end
+
 function ns:HourlyYield(entry, item, pace)
     pace = pace or 1
     if not entry or not item then
         return 0
     end
+    if self:IsScarceItem(item.id) then
+        return (item.perHour or 0) * pace
+    end
+    if item.loot or entry.grind then
+        if item.rate then
+            return self:FarmKills(entry, pace) * (item.rate / 100)
+        end
+        return 0
+    end
     local drop, data = DropItem(entry, item.id)
+    local herbalism = entry.skillLine == ns.SKILL.HERBALISM
     if data and data.nodes and data.nodes > 0 then
         local refNodes = 33
         local refHour = 40
+        local cap = 72
         if entry.skillLine == ns.SKILL.MINING then
             refNodes = 87
             refHour = 56
+        elseif herbalism then
+            refHour = 80
+            cap = 144
         end
         local hourly = data.nodes * refHour / refNodes
-        if hourly > 72 then
-            hourly = 72
+        if hourly > cap then
+            hourly = cap
         end
         return hourly * pace
     end
@@ -804,7 +1169,14 @@ function ns:HourlyYield(entry, item, pace)
         end
         return hourly * pace
     end
-    return (item.perHour or 0) * pace
+    local hourly = item.perHour or 0
+    if herbalism then
+        hourly = hourly * 2
+        if hourly > 144 then
+            hourly = 144
+        end
+    end
+    return hourly * pace
 end
 
 function ns:FarmCamps(entry)
@@ -819,16 +1191,13 @@ function ns:GuideYieldText(advice)
     if not advice or not advice.entry then
         return ""
     end
-    local pace = self:ClassPace()
-    if advice.entry.kind == "fish" then
-        pace = 1
-    end
+    local pace = self:FarmPace(advice.entry, self:ClassPace())
     local parts = {}
-    local items = advice.entry.items
+    local items = advice.shown or advice.entry.items
     local speed = nil
     for i = 1, #items do
         local row = items[i]
-        local hourly = self:HourlyYield(advice.entry, row, pace)
+        local hourly = row.hourly or self:HourlyYield(advice.entry, row, pace)
         local count = math.floor(hourly + 0.5)
         parts[#parts + 1] = string.format("%d %s", count, self:ItemLabel(row.id))
         local price = self:ItemPrice(row.id)
@@ -836,12 +1205,16 @@ function ns:GuideYieldText(advice)
             speed = self:SaleSpeedText(price, hourly)
         end
     end
-    local text = "About " .. table.concat(parts, " and ") .. " an hour, at the price that sells soon."
+    local text = "About " .. table.concat(parts, " and ") .. " an hour, at a stable auction price after the cut."
+    if advice.entry.kill then
+        text = text .. " Kill gold adds the recorded drops from those mobs."
+    end
     local drop = DropData(advice.entry)
-    local item = advice.entry.items[1] and select(2, DropItem(advice.entry, advice.entry.items[1].id))
+    local first = items[1]
+    local item = first and select(2, DropItem(advice.entry, first.id))
     if drop and drop.source == "Dropped by" and item and item.rate then
         text = text .. string.format(" Drop chance %.0f%%.", item.rate)
-    elseif item and item.nodes then
+    elseif item and item.nodes and first and not self:IsScarceItem(first.id) then
         text = text .. string.format(" %d nodes in this zone.", item.nodes)
     end
     if speed then

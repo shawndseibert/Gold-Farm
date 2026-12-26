@@ -4,6 +4,7 @@ local addonName, ns = ...
 ns.name = addonName
 ns.version = C_AddOns.GetAddOnMetadata(addonName, "Version") or "dev"
 ns.ahOpen = false
+ns.merchantOpen = false
 ns.mailOpen = false
 
 local defaults = {
@@ -90,6 +91,14 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns:HookAHDB()
     ns:StartSession()
     ns:DropNames()
+    ns:InitBagMarks()
+    if MerchantFrame and MerchantFrame:IsShown() then
+        ns.merchantOpen = true
+    end
+    if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+        ns.ahOpen = true
+    end
+    ns:QueueBagMarks()
     if ns.db.enabled then
         ns.UI:RestoreOnLogin()
         ns:ShowLauncher()
@@ -105,6 +114,7 @@ ns:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     ns.ahOpen = true
     ns.scanVisitDone = false
     RefreshIfShown()
+    ns:QueueBagMarks()
     if ns.db.autoScan ~= false then
         C_Timer.After(0.4, function()
             if ns.ahOpen and not ns.scanVisitDone then
@@ -123,6 +133,7 @@ ns:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     ns.ahOpen = false
     ns:CancelScan("Auction house closed before the scan finished.")
     RefreshIfShown()
+    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
@@ -162,6 +173,15 @@ end)
 
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
     RefreshSessionLive()
+    ns:QueueBagMarks()
+end)
+
+ns:RegisterEvent("BAG_OPEN", function()
+    ns:QueueBagMarks()
+end)
+
+ns:RegisterEvent("BAG_NEW_ITEMS_UPDATED", function()
+    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
@@ -202,11 +222,15 @@ ns:RegisterEvent("QUEST_TURNED_IN", function(_, _, moneyReward)
 end)
 
 ns:RegisterEvent("MERCHANT_SHOW", function()
+    ns.merchantOpen = true
     ns:OnSessionMerchant(true)
+    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("MERCHANT_CLOSED", function()
+    ns.merchantOpen = false
     ns:OnSessionMerchant(false)
+    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
@@ -221,9 +245,26 @@ ns:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function()
     ns:OnSessionAuctionFee()
 end)
 
-ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+local farmRefreshQueued = false
+
+local function QueueFarmRefresh()
+    if farmRefreshQueued then
+        return
+    end
+    farmRefreshQueued = true
+    C_Timer.After(0.25, function()
+        farmRefreshQueued = false
+        RefreshIfShown()
+    end)
+end
+
+ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(itemID, success)
     ns:OnSessionItemInfo()
     RefreshSessionLive()
+    ns:QueueBagMarks()
+    if success and itemID and ns:CatalogItemIDs()[itemID] then
+        QueueFarmRefresh()
+    end
 end)
 
 SLASH_GILD1 = "/gf"
