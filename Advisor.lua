@@ -268,7 +268,7 @@ function ns:BagAdvice()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local itemID = info and info.itemID
             local bound = info and info.isBound
-            if info and not ns:IsSecret(itemID) and itemID then
+            if info and not ns:IsSecret(itemID) and itemID and not ns:IsBagItemIgnored(itemID) then
                 local count = ns:SafeNumber(info.stackCount) or 1
                 local vendor = self:VendorPrice(info.itemID) * count
                 if self:BagSlotShouldVendor(bag, slot) then

@@ -1,16 +1,17 @@
 -- Gild/UI.lua
 local _, ns = ...
 
-local WIDTH, HEIGHT = 440, 1064
 local LOGO = "Interface\\AddOns\\Gild\\Logo"
+local LOGO_SIZE, HEADER_H = 32, 46
+local PAGE_TOP = HEADER_H + 128
+local HERO_H = 468
 local ROW_H = 48
-local ROW_TOP = 682
-local LEDGER_TOP = 850
-local PAGE_TOP = 196
+local ROW_TOP = PAGE_TOP + HERO_H + 18
+local LEDGER_TOP = ROW_TOP + 3 * (ROW_H + 6) + 6
+local WIDTH, HEIGHT = 440, LEDGER_TOP + 214
 local LEDGER_ROWS = 10
 local MOB_ROWS = 5
 local MOB_H = 22
-local HERO_H = 468
 local HERO_FOOTER = 76
 local NOTE_MAX_H = 46
 
@@ -212,14 +213,14 @@ function UI:Create()
     local banner = frame:CreateTexture(nil, "ARTWORK")
     banner:SetPoint("TOPLEFT", 1, -1)
     banner:SetPoint("TOPRIGHT", -1, -1)
-    banner:SetHeight(66)
-    banner:SetColorTexture(0.09, 0.07, 0.045, 1)
+    banner:SetHeight(HEADER_H - 2)
+    banner:SetColorTexture(0.075, 0.062, 0.05, 1)
 
     local bannerShine = frame:CreateTexture(nil, "ARTWORK", nil, 1)
     bannerShine:SetPoint("TOPLEFT", banner, "TOPLEFT")
     bannerShine:SetPoint("TOPRIGHT", banner, "TOPRIGHT")
-    bannerShine:SetHeight(16)
-    bannerShine:SetColorTexture(1, 0.84, 0.42, 0.07)
+    bannerShine:SetHeight(1)
+    bannerShine:SetColorTexture(1, 0.84, 0.42, 0.12)
 
     local bannerLine = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     bannerLine:SetPoint("BOTTOMLEFT", banner, "BOTTOMLEFT", 10, 0)
@@ -251,24 +252,24 @@ function UI:Create()
     fadeRight:Hide()
 
     local logo = frame:CreateTexture(nil, "OVERLAY")
-    logo:SetSize(42, 42)
-    logo:SetPoint("TOPLEFT", 14, -12)
+    logo:SetSize(LOGO_SIZE, LOGO_SIZE)
+    logo:SetPoint("LEFT", frame, "TOPLEFT", 12, -HEADER_H / 2)
     logo:SetTexture(LOGO)
 
-    local title = MakeFont(frame, "GameFontNormalLarge", 18)
-    title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -4)
+    local title = MakeFont(frame, "GameFontNormalLarge", 17)
+    title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, 0)
     title:SetText("Gold Farm")
-    title:SetTextColor(0.96, 0.84, 0.42)
+    title:SetTextColor(1, 0.94, 0.82)
 
-    local subtitle = MakeFont(frame, "GameFontNormalSmall")
+    local subtitle = MakeFont(frame, "GameFontNormalSmall", 10)
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
     subtitle:SetText("FOREVER COMPANION")
-    subtitle:SetTextColor(0.72, 0.62, 0.38)
+    subtitle:SetTextColor(0.91, 0.73, 0.38)
 
     local bannerHit = CreateFrame("Button", nil, frame)
     bannerHit:SetPoint("TOPLEFT", 0, 0)
     bannerHit:SetPoint("TOPRIGHT", 0, 0)
-    bannerHit:SetHeight(66)
+    bannerHit:SetHeight(HEADER_H)
     bannerHit:EnableMouse(true)
     bannerHit:RegisterForClicks("LeftButtonUp")
     bannerHit:RegisterForDrag("LeftButton")
@@ -310,7 +311,7 @@ function UI:Create()
     end)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -8, -8)
+    close:SetPoint("RIGHT", frame, "TOPRIGHT", -8, -HEADER_H / 2)
     close:SetScript("OnClick", function()
         if ns.db and ns.db.collapsed then
             ns.db.shown = false
@@ -326,7 +327,7 @@ function UI:Create()
 
     local minimize = CreateFrame("Button", nil, frame)
     minimize:SetSize(20, 20)
-    minimize:SetPoint("RIGHT", close, "LEFT", -2, 1)
+    minimize:SetPoint("RIGHT", close, "LEFT", -2, 0)
     minimize:SetNormalAtlas("ui-questtrackerbutton-collapse-all")
     minimize:SetPushedAtlas("ui-questtrackerbutton-collapse-all-pressed")
     minimize:SetHighlightAtlas("UI-Panel-MinimizeButton-Highlight")
@@ -358,22 +359,22 @@ function UI:Create()
     minimize:SetFrameLevel(bannerHit:GetFrameLevel() + 2)
 
     local identity = MakeFont(frame, "GameFontHighlightSmall")
-    identity:SetPoint("TOPLEFT", 18, -76)
-    identity:SetPoint("TOPRIGHT", -18, -76)
+    identity:SetPoint("TOPLEFT", 18, -HEADER_H - 8)
+    identity:SetPoint("TOPRIGHT", -18, -HEADER_H - 8)
     identity:SetJustifyH("LEFT")
     identity:SetWordWrap(false)
     identity:SetTextColor(0.78, 0.76, 0.70)
 
     local professions = MakeFont(frame, "GameFontDisableSmall")
-    professions:SetPoint("TOPLEFT", 18, -94)
-    professions:SetPoint("TOPRIGHT", -18, -94)
+    professions:SetPoint("TOPLEFT", 18, -HEADER_H - 26)
+    professions:SetPoint("TOPRIGHT", -18, -HEADER_H - 26)
     professions:SetJustifyH("LEFT")
     professions:SetWordWrap(false)
     professions:SetTextColor(0.62, 0.58, 0.48)
 
     local sessionBar = CreateFrame("Button", nil, frame, "BackdropTemplate")
-    sessionBar:SetPoint("TOPLEFT", 14, -108)
-    sessionBar:SetPoint("TOPRIGHT", -14, -108)
+    sessionBar:SetPoint("TOPLEFT", 14, -HEADER_H - 40)
+    sessionBar:SetPoint("TOPRIGHT", -14, -HEADER_H - 40)
     sessionBar:SetHeight(50)
     PaintBackdrop(sessionBar, 0.08, 0.07, 0.05, 0.96)
     sessionBar:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
@@ -458,7 +459,7 @@ function UI:Create()
     end
 
     local farmTab = MakeTab("Farm", "farm", "What to farm now")
-    farmTab:SetPoint("TOPLEFT", 16, -166)
+    farmTab:SetPoint("TOPLEFT", 16, -PAGE_TOP + 30)
     local sessionTab = MakeTab("Session", "session", "This session's gold")
     sessionTab:SetPoint("LEFT", farmTab, "RIGHT", 8, 0)
     local ahfTab = MakeTab("Flips", "ahf", "Auction House Flip")
@@ -1966,7 +1967,7 @@ function UI:ApplyCollapsed()
         self.scanBtn,
     }
     if collapsed then
-        frame:SetHeight(68)
+        frame:SetHeight(HEADER_H)
         frame:SetBackdrop(nil)
         if self.fadeFill then
             FadeDown(self.fadeFill, 0.09, 0.07, 0.045, 0.55)
@@ -1995,7 +1996,7 @@ function UI:ApplyCollapsed()
         end
         if self.miniNet and self.logo then
             self.miniNet:ClearAllPoints()
-            self.miniNet:SetPoint("LEFT", self.logo, "RIGHT", 8, 7)
+            self.miniNet:SetPoint("LEFT", self.logo, "RIGHT", 8, 0)
             self.miniNet:Show()
             self.miniRate:Show()
             self.miniMood:Show()
@@ -2031,8 +2032,6 @@ function UI:ApplyCollapsed()
         end
         if self.banner then
             self.banner:Show()
-            self.banner:SetHeight(66)
-            self.banner:SetColorTexture(0.09, 0.07, 0.045, 1)
         end
         if self.bannerLine then
             self.bannerLine:Show()
@@ -2107,7 +2106,7 @@ function UI:CreateWidget()
     widget.accent = accent
 
     local logo = widget:CreateTexture(nil, "OVERLAY")
-    logo:SetSize(40, 40)
+    logo:SetSize(LOGO_SIZE, LOGO_SIZE)
     logo:SetPoint("LEFT", 10, 2)
     logo:SetTexture(LOGO)
 

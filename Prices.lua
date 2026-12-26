@@ -330,10 +330,8 @@ local function FinishScan()
             priced
         ))
     end
+    ns:QueueBagMarks()
     RefreshScanUI()
-    if ns.RefreshBagMarks then
-        ns:RefreshBagMarks()
-    end
 end
 
 local function ProcessChunk()
@@ -655,10 +653,8 @@ local function ImportAHDBPrices()
     ns.scanVisitDone = true
     ns:FindFlips()
     ns:Print(string.format("Using AHDB prices for %d items. Flip depth needs a live AHDB scan.", priced))
+    ns:QueueBagMarks()
     RefreshScanUI()
-    if ns.RefreshBagMarks then
-        ns:RefreshBagMarks()
-    end
     return true
 end
 

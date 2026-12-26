@@ -10,6 +10,9 @@ ns.mailOpen = false
 local defaults = {
     enabled = true,
     autoScan = true,
+    bagHighlights = true,
+    bagHighlightsAway = false,
+    ignoredItems = {},
     markets = {},
     ledger = {},
     npcTypes = {},
@@ -113,8 +116,8 @@ end)
 ns:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     ns.ahOpen = true
     ns.scanVisitDone = false
-    RefreshIfShown()
     ns:QueueBagMarks()
+    RefreshIfShown()
     if ns.db.autoScan ~= false then
         C_Timer.After(0.4, function()
             if ns.ahOpen and not ns.scanVisitDone then
@@ -131,9 +134,9 @@ end)
 
 ns:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     ns.ahOpen = false
+    ns:RefreshBagMarks()
     ns:CancelScan("Auction house closed before the scan finished.")
     RefreshIfShown()
-    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
@@ -185,6 +188,8 @@ ns:RegisterEvent("BAG_NEW_ITEMS_UPDATED", function()
 end)
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    ns:InitBagMarks()
+    ns:QueueBagMarks()
     RefreshIfShown()
 end)
 
@@ -223,14 +228,14 @@ end)
 
 ns:RegisterEvent("MERCHANT_SHOW", function()
     ns.merchantOpen = true
-    ns:OnSessionMerchant(true)
     ns:QueueBagMarks()
+    ns:OnSessionMerchant(true)
 end)
 
 ns:RegisterEvent("MERCHANT_CLOSED", function()
     ns.merchantOpen = false
+    ns:RefreshBagMarks()
     ns:OnSessionMerchant(false)
-    ns:QueueBagMarks()
 end)
 
 ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
@@ -276,6 +281,8 @@ SlashCmdList["GILD"] = function(msg)
 
     if command == "" then
         ns.UI:Toggle()
+    elseif command == "bags" then
+        ns:RefreshBagMarks(true)
     elseif command == "scan" then
         ns:StartScan()
         ns.UI:Show()
@@ -298,6 +305,6 @@ SlashCmdList["GILD"] = function(msg)
     elseif command == "mini" or command == "widget" then
         ns.UI:Collapse()
     else
-        ns:Print("commands: /gf, /gf scan, /gf go, /gf coin, /gf ahf, /gf session, /gf mini")
+        ns:Print("commands: /gf, /gf bags, /gf scan, /gf go, /gf coin, /gf ahf, /gf session, /gf mini")
     end
 end
