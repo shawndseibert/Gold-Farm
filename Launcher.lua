@@ -42,13 +42,67 @@ function ns:CreateMinimapButton()
     self.minimapButton = button
 end
 
+local function SignedMoney(copper)
+    copper = math.floor(copper or 0)
+    if copper < 0 then
+        return "-" .. ns:MoneyText(-copper)
+    end
+    if copper > 0 then
+        return "+" .. ns:MoneyText(copper)
+    end
+    return ns:MoneyText(0)
+end
+
+local function SessionFigures()
+    if not ns.SessionSummary then
+        return nil
+    end
+    return ns:SessionSummary()
+end
+
+local function InfoBarText()
+    local summary = SessionFigures()
+    if not summary then
+        return "Gold Farm"
+    end
+    local text = SignedMoney(summary.net)
+    if (summary.played or 0) >= 60 then
+        text = text .. "  ·  " .. SignedMoney(summary.perHour) .. "/h"
+    end
+    return text
+end
+
+local function InfoBarTip(tooltip)
+    local summary = SessionFigures()
+    tooltip:AddLine("Gold Farm", 0.93, 0.82, 0.48)
+    if summary then
+        tooltip:AddLine("Projected  " .. SignedMoney(summary.net), 1, 1, 1)
+        if (summary.played or 0) >= 60 then
+            tooltip:AddLine("Gold / hour  " .. SignedMoney(summary.perHour), 1, 1, 1)
+        else
+            tooltip:AddLine("Gold / hour after 1 min", 0.82, 0.78, 0.66)
+        end
+    end
+    tooltip:AddLine("Click to open or close Gold Farm.", 0.82, 0.78, 0.66)
+end
+
+function ns:RefreshInfoBar()
+    local api = OneForAll_API
+    if self.ofaBarRegistered and api and api.RefreshInfoBarElement then
+        api.RefreshInfoBarElement("goldfarm_session")
+    end
+end
+
 function ns:RegisterOneForAll()
+    local api = OneForAll_API
+    if not (api and api.version >= 1) then
+        return
+    end
+    self:RegisterOneForAllBar()
     if self.ofaRegistered then
         return
     end
-
-    local api = OneForAll_API
-    if not (api and api.version >= 1 and api.RegisterPanel) then
+    if not api.RegisterPanel then
         return
     end
 
@@ -79,6 +133,38 @@ function ns:RegisterOneForAll()
         return
     end
     self:Print("OneForAll did not add the Gold Farm page: " .. tostring(err))
+end
+
+function ns:RegisterOneForAllBar()
+    if self.ofaBarRegistered then
+        return
+    end
+    local api = OneForAll_API
+    if not (api and api.version >= 1 and api.RegisterInfoBarElement) then
+        return
+    end
+    local ok, err = api.RegisterInfoBarElement({
+        addon = "GoldFarm",
+        key = "goldfarm_session",
+        label = "Gold Farm",
+        icon = ICON,
+        text = InfoBarText,
+        tooltip = InfoBarTip,
+        onClick = function()
+            ns.UI:Toggle()
+        end,
+    })
+    if ok then
+        self.ofaBarRegistered = true
+        if not self.ofaBarTicker then
+            -- Gold / hour moves with time even when no loot event fires.
+            self.ofaBarTicker = C_Timer.NewTicker(15, function()
+                ns:RefreshInfoBar()
+            end)
+        end
+        return
+    end
+    self:Print("OneForAll did not add the Gold Farm info bar value: " .. tostring(err))
 end
 
 function ns:ShowLauncher()

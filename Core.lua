@@ -55,6 +55,7 @@ function ns:Print(...)
 end
 
 local function RefreshIfShown()
+    ns:RefreshInfoBar()
     if not ns.UI then
         return
     end
@@ -67,6 +68,7 @@ end
 
 -- Bag, loot, and money fire often. Rebuild only the session numbers, not the full farm rank.
 local function RefreshSessionLive()
+    ns:RefreshInfoBar()
     if not ns.UI then
         return
     end
@@ -240,14 +242,17 @@ end)
 
 ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
     ns:OnSessionRepair()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function()
     ns:OnSessionAuctionBuy()
+    RefreshSessionLive()
 end)
 
 ns:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function()
     ns:OnSessionAuctionFee()
+    RefreshSessionLive()
 end)
 
 local farmRefreshQueued = false

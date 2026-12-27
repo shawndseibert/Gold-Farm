@@ -28,7 +28,7 @@ Local testing still uses the linked folder. Keep that local copy ignored in WowU
 
 ## Use
 
-1. Open Gold Farm from OneForAll's plugins tab, the minimap AddOns menu, the Gold Farm logo, or `/gf`. Drag the logo wherever you want. `/gf coin` puts it back on the right edge.
+1. Open Gold Farm from OneForAll's plugins tab, the minimap AddOns menu, the Gold Farm logo, or `/gf`. Right-click OneForAll's info bar, open **Other addons**, and tick **Gold Farm** to show projected gold and gold per hour. Click that value to open or close Gold Farm. Drag the logo wherever you want. `/gf coin` puts it back on the right edge.
 2. Open your faction auction house. If AHDB is loaded, Gold Farm waits for that scan and prices from it. Otherwise Gold Farm starts its own scan.
 3. Click **Scan AH** or type `/gf scan` to scan again.
 4. Forever allows one full scan about every 15 minutes, shared by every addon. If AHDB or OneForAll already started that scan, Gold Farm reads the same list and does not start another.
