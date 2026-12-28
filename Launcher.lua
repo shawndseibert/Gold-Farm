@@ -65,7 +65,7 @@ local function InfoBarText()
     if not summary then
         return "Gold Farm"
     end
-    local text = SignedMoney(summary.net)
+    local text = SignedMoney(summary.cash)
     if (summary.played or 0) >= 60 then
         text = text .. "  ·  " .. SignedMoney(summary.perHour) .. "/h"
     end
@@ -76,7 +76,9 @@ local function InfoBarTip(tooltip)
     local summary = SessionFigures()
     tooltip:AddLine("Gold Farm", 0.93, 0.82, 0.48)
     if summary then
-        tooltip:AddLine("Projected  " .. SignedMoney(summary.net), 1, 1, 1)
+        tooltip:AddLine("Gained  " .. SignedMoney(summary.cash), 1, 1, 1)
+        tooltip:AddLine("Spent  " .. ns:MoneyText(summary.spent or 0), 1, 1, 1)
+        tooltip:AddLine("Projected  " .. ns:MoneyText(summary.projected or 0), 1, 1, 1)
         if (summary.played or 0) >= 60 then
             tooltip:AddLine("Gold / hour  " .. SignedMoney(summary.perHour), 1, 1, 1)
         else

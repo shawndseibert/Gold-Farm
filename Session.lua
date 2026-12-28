@@ -324,6 +324,9 @@ local function BeginSession(session)
     session.ahBuy = 0
     session.ahFee = 0
     session.bagBase = CountBags()
+    session.haulBase = nil
+    session.listedBase = nil
+    session.listedBaseKnown = nil
     pendingLoot = {}
     wipe(pendingBags)
     moneyLootAt = 0
@@ -367,7 +370,19 @@ function ns:ResetHaul()
         session = Session()
     end
     RegisterCurrentBags(session)
+    session.haulBase = nil
+    session.listedBase = nil
+    session.listedBaseKnown = nil
     return self:SessionSummary()
+end
+
+local function ListedValue()
+    local ledger = ns.db and ns.db.ledger
+    if not ledger then
+        return 0, false
+    end
+    local known = (ledger.listedCheckedAt or 0) > 0
+    return ledger.listedPotential or 0, known
 end
 
 function ns:MarkSessionLogout()
@@ -447,10 +462,28 @@ function ns:SessionSummary()
     if loginAt > 0 then
         played = played + math.max(0, Now() - loginAt)
     end
+    local listed, listedKnown = ListedValue()
+    local projected = haul + listed
+    if session.haulBase == nil then
+        session.haulBase = haul
+        session.listedBase = listed
+        session.listedBaseKnown = listedKnown
+    end
+    if listedKnown and not session.listedBaseKnown then
+        -- The first auction check this session is a baseline, not farm growth.
+        session.listedBase = listed
+        session.listedBaseKnown = true
+    end
+    local listedGrowth = 0
+    if session.listedBaseKnown then
+        listedGrowth = listed - (session.listedBase or 0)
+    end
+    local haulGrowth = (haul - (session.haulBase or 0)) + listedGrowth
+
     local hours = played / 3600
     local perHour = 0
     if played >= 60 then
-        perHour = math.floor(net / hours)
+        perHour = math.floor(haulGrowth / hours)
     end
 
     local cash = PlayerMoney() - (session.startMoney or 0)
@@ -476,6 +509,10 @@ function ns:SessionSummary()
         net = net,
         perHour = perHour,
         cash = cash,
+        listed = listed,
+        listedKnown = listedKnown,
+        projected = projected,
+        haulGrowth = haulGrowth,
         trades = rows,
         top = top,
     }

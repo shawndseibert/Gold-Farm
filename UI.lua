@@ -3,12 +3,16 @@ local _, ns = ...
 
 local LOGO = "Interface\\AddOns\\Gild\\Logo"
 local LOGO_SIZE, HEADER_H = 32, 46
-local PAGE_TOP = HEADER_H + 128
+local SCORE_H = 124
+local PAGE_TOP = HEADER_H + SCORE_H + 36
 local HERO_H = 468
 local ROW_H = 48
 local ROW_TOP = PAGE_TOP + HERO_H + 18
 local LEDGER_TOP = ROW_TOP + 3 * (ROW_H + 6) + 6
-local WIDTH, HEIGHT = 440, LEDGER_TOP + 214
+local WIDTH = 440
+local FARM_HEIGHT = LEDGER_TOP + 214
+local HOME_HEIGHT = PAGE_TOP + 48
+local SETTINGS_HEIGHT = PAGE_TOP + 292
 local LEDGER_ROWS = 10
 local MOB_ROWS = 5
 local MOB_H = 22
@@ -201,7 +205,7 @@ function UI:Create()
     end
 
     local frame = CreateFrame("Frame", "GildFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetSize(WIDTH, HOME_HEIGHT)
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -364,6 +368,7 @@ function UI:Create()
     identity:SetJustifyH("LEFT")
     identity:SetWordWrap(false)
     identity:SetTextColor(0.78, 0.76, 0.70)
+    identity:Hide()
 
     local professions = MakeFont(frame, "GameFontDisableSmall")
     professions:SetPoint("TOPLEFT", 18, -HEADER_H - 26)
@@ -371,11 +376,12 @@ function UI:Create()
     professions:SetJustifyH("LEFT")
     professions:SetWordWrap(false)
     professions:SetTextColor(0.62, 0.58, 0.48)
+    professions:Hide()
 
     local sessionBar = CreateFrame("Button", nil, frame, "BackdropTemplate")
-    sessionBar:SetPoint("TOPLEFT", 14, -HEADER_H - 40)
-    sessionBar:SetPoint("TOPRIGHT", -14, -HEADER_H - 40)
-    sessionBar:SetHeight(50)
+    sessionBar:SetPoint("TOPLEFT", 14, -HEADER_H - 8)
+    sessionBar:SetPoint("TOPRIGHT", -14, -HEADER_H - 8)
+    sessionBar:SetHeight(SCORE_H)
     PaintBackdrop(sessionBar, 0.08, 0.07, 0.05, 0.96)
     sessionBar:SetBackdropBorderColor(0.72, 0.55, 0.22, 0.9)
     EnableDrag(sessionBar, frame)
@@ -387,8 +393,8 @@ function UI:Create()
     sessionBar:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(0.93, 0.78, 0.38, 1)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Session gold")
-        GameTooltip:AddLine("Projected session gold, including unsold loot. Cash gained is the purse change.", 1, 1, 1, true)
+        GameTooltip:SetText("This session")
+        GameTooltip:AddLine("Gained is the change in your purse, already minus what you spent. Projected is the haul still in your bags plus auctions last checked at the auction house. Gold per hour follows how that haul value has grown.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     sessionBar:SetScript("OnLeave", function(self)
@@ -397,22 +403,37 @@ function UI:Create()
     end)
 
     local sessionKicker = MakeFont(sessionBar, "GameFontNormalSmall")
-    sessionKicker:SetPoint("TOPLEFT", 10, -6)
-    sessionKicker:SetText("PROJECTED")
+    sessionKicker:SetPoint("TOPLEFT", 12, -8)
+    sessionKicker:SetText("GAINED")
     sessionKicker:SetTextColor(0.83, 0.69, 0.35)
 
-    local sessionNet = MakeFont(sessionBar, "GameFontNormalLarge", 16)
-    sessionNet:SetPoint("BOTTOMLEFT", 10, 8)
+    local sessionNet = MakeFont(sessionBar, "GameFontNormalLarge", 26)
+    sessionNet:SetPoint("TOPLEFT", 12, -24)
+    sessionNet:SetPoint("RIGHT", -12, 0)
+    sessionNet:SetJustifyH("LEFT")
+    sessionNet:SetWordWrap(false)
     sessionNet:SetTextColor(0.96, 0.84, 0.42)
 
-    local sessionRate = MakeFont(sessionBar, "GameFontNormal")
-    sessionRate:SetPoint("RIGHT", -10, 2)
-    sessionRate:SetJustifyH("RIGHT")
-    sessionRate:SetTextColor(0.93, 0.82, 0.48)
-
     local sessionMood = MakeFont(sessionBar, "GameFontDisableSmall")
-    sessionMood:SetPoint("TOPRIGHT", -10, -7)
+    sessionMood:SetPoint("TOPRIGHT", -12, -10)
     sessionMood:SetJustifyH("RIGHT")
+
+    local function MakeScoreBit(parent, x)
+        local label = MakeFont(parent, "GameFontDisableSmall")
+        label:SetPoint("BOTTOMLEFT", x, 22)
+        label:SetTextColor(0.70, 0.64, 0.46)
+        local value = MakeFont(parent, "GameFontNormal", 13)
+        value:SetPoint("BOTTOMLEFT", x, 8)
+        value:SetTextColor(0.93, 0.82, 0.48)
+        return label, value
+    end
+
+    local spentLabel, spentValue = MakeScoreBit(sessionBar, 12)
+    spentLabel:SetText("SPENT")
+    local projectedLabel, projectedValue = MakeScoreBit(sessionBar, 148)
+    projectedLabel:SetText("PROJECTED")
+    local rateLabel, sessionRate = MakeScoreBit(sessionBar, 292)
+    rateLabel:SetText("GOLD / HOUR")
 
     local miniNet = MakeFont(frame, "GameFontNormal", 14)
     miniNet:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
@@ -458,12 +479,29 @@ function UI:Create()
         return tab
     end
 
+    local homeTab = MakeTab("Home", "home", "Session gold at a glance")
+    homeTab:SetSize(64, 24)
+    homeTab:SetPoint("TOPLEFT", 12, -PAGE_TOP + 30)
     local farmTab = MakeTab("Farm", "farm", "What to farm now")
-    farmTab:SetPoint("TOPLEFT", 16, -PAGE_TOP + 30)
-    local sessionTab = MakeTab("Session", "session", "This session's gold")
-    sessionTab:SetPoint("LEFT", farmTab, "RIGHT", 8, 0)
+    farmTab:SetSize(64, 24)
+    farmTab:SetPoint("LEFT", homeTab, "RIGHT", 2, 0)
     local ahfTab = MakeTab("Flips", "ahf", "Auction House Flip")
-    ahfTab:SetPoint("LEFT", sessionTab, "RIGHT", 8, 0)
+    ahfTab:SetSize(64, 24)
+    ahfTab:SetPoint("LEFT", farmTab, "RIGHT", 2, 0)
+    local sessionTab = MakeTab("Details", "session", "Session ledger and pickups")
+    sessionTab:SetSize(78, 24)
+    sessionTab:SetPoint("LEFT", ahfTab, "RIGHT", 2, 0)
+    local settingsTab = MakeTab("Settings", "settings", "Gold Farm settings")
+    settingsTab:SetSize(84, 24)
+    settingsTab:SetPoint("LEFT", sessionTab, "RIGHT", 2, 0)
+
+    local homeNote = MakeFont(frame, "GameFontDisableSmall")
+    homeNote:SetPoint("TOPLEFT", 18, -PAGE_TOP)
+    homeNote:SetPoint("TOPRIGHT", -18, -PAGE_TOP)
+    homeNote:SetJustifyH("LEFT")
+    homeNote:SetWordWrap(true)
+    homeNote:SetText("Farm, flips, the session ledger, and settings are on the tabs above.")
+    homeNote:SetTextColor(0.62, 0.58, 0.48)
 
     local hero = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     hero:SetPoint("TOPLEFT", 14, -PAGE_TOP)
@@ -1043,6 +1081,68 @@ function UI:Create()
         pickupRows[i] = row
     end
 
+    local settingsPage = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    settingsPage:SetPoint("TOPLEFT", 14, -PAGE_TOP)
+    settingsPage:SetPoint("TOPRIGHT", -14, -PAGE_TOP)
+    settingsPage:SetPoint("BOTTOMLEFT", 14, 16)
+    settingsPage:SetPoint("BOTTOMRIGHT", -14, 16)
+    PaintBackdrop(settingsPage, 0.07, 0.06, 0.045, 0.97)
+    settingsPage:SetBackdropBorderColor(0.78, 0.62, 0.28, 0.9)
+    EnableDrag(settingsPage, frame)
+    settingsPage:Hide()
+
+    local settingsTitle = MakeFont(settingsPage, "GameFontNormalSmall")
+    settingsTitle:SetPoint("TOPLEFT", 16, -14)
+    settingsTitle:SetText("SETTINGS")
+    settingsTitle:SetTextColor(0.83, 0.69, 0.35)
+
+    local function MakeSetting(parent, y, label, tip)
+        local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+        check:SetSize(26, 26)
+        check:SetPoint("TOPLEFT", 12, y)
+        local text = MakeFont(check, "GameFontHighlight")
+        text:SetPoint("LEFT", check, "RIGHT", 4, 0)
+        text:SetText(label)
+        check.label = text
+        check:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label)
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        check:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        return check
+    end
+
+    local scanCheck = MakeSetting(settingsPage, -42, "Scan the auction house when it opens", "Starts Gold Farm's scan if no other addon already used this client's scan window.")
+    local bagCheck = MakeSetting(settingsPage, -78, "Show sale highlights in bags", "Gold means the auction house pays more after the cut. Red means vendor it.")
+    local awayCheck = MakeSetting(settingsPage, -114, "Keep highlights away from vendors and the auction house", "Off means the marks appear only while a merchant or the auction house is open.")
+
+    local settingsNote = MakeFont(settingsPage, "GameFontDisableSmall")
+    settingsNote:SetPoint("TOPLEFT", 16, -158)
+    settingsNote:SetPoint("TOPRIGHT", -16, -158)
+    settingsNote:SetJustifyH("LEFT")
+    settingsNote:SetWordWrap(true)
+    settingsNote:SetTextColor(0.62, 0.58, 0.48)
+
+    scanCheck:SetScript("OnClick", function(self)
+        ns.db.autoScan = self:GetChecked() and true or false
+    end)
+    bagCheck:SetScript("OnClick", function(self)
+        ns.db.bagHighlights = self:GetChecked() and true or false
+        if not ns.db.bagHighlights then
+            ns.db.bagHighlightsAway = false
+        end
+        ns:RefreshBagMarks()
+        UI:RefreshSettings()
+    end)
+    awayCheck:SetScript("OnClick", function(self)
+        ns.db.bagHighlightsAway = self:GetChecked() and true or false
+        ns:RefreshBagMarks()
+    end)
+
     self.frame = frame
     self.banner = banner
     self.bannerLine = bannerLine
@@ -1064,9 +1164,14 @@ function UI:Create()
     self.sessionNet = sessionNet
     self.sessionRate = sessionRate
     self.sessionMood = sessionMood
+    self.spentValue = spentValue
+    self.projectedValue = projectedValue
+    self.homeTab = homeTab
     self.farmTab = farmTab
     self.sessionTab = sessionTab
     self.ahfTab = ahfTab
+    self.settingsTab = settingsTab
+    self.homeNote = homeNote
     self.sessionPage = sessionPage
     self.resetBtn = resetBtn
     self.sessionVerdict = sessionVerdict
@@ -1080,6 +1185,11 @@ function UI:Create()
     self.sessionLines = sessionLines
     self.pickupEmpty = pickupEmpty
     self.pickupRows = pickupRows
+    self.settingsPage = settingsPage
+    self.scanCheck = scanCheck
+    self.bagCheck = bagCheck
+    self.awayCheck = awayCheck
+    self.settingsNote = settingsNote
     self.hero = hero
     self.ledger = ledger
     self.flipPage = flipPage
@@ -1088,7 +1198,7 @@ function UI:Create()
     self.flipScroll = flipScroll
     self.flipChild = flipChild
     self.flipRows = flipRows
-    self.tab = self.tab or "farm"
+    self.tab = self.tab or "home"
     self.heroTitle = heroTitle
     self.heroZone = heroZone
     self.heroGold = heroGold
@@ -1207,7 +1317,7 @@ function UI:ShowFarmCard(entry)
 end
 
 function UI:PaintTabs()
-    local tabs = { self.farmTab, self.sessionTab, self.ahfTab }
+    local tabs = { self.homeTab, self.farmTab, self.ahfTab, self.sessionTab, self.settingsTab }
     for i = 1, #tabs do
         local tab = tabs[i]
         if tab then
@@ -1224,7 +1334,7 @@ function UI:PaintTabs()
 end
 
 function UI:ShowTab(tabID)
-    self.tab = tabID or "farm"
+    self.tab = tabID or "home"
     self:Show()
 end
 
@@ -1278,10 +1388,50 @@ function UI:RefreshFlips()
     end
 end
 
+function UI:PageHeight()
+    local tab = self.tab or "home"
+    if tab == "farm" or tab == "ahf" or tab == "session" then
+        return FARM_HEIGHT
+    end
+    if tab == "settings" then
+        return SETTINGS_HEIGHT
+    end
+    return HOME_HEIGHT
+end
+
+function UI:RefreshSettings()
+    if not self.scanCheck or not ns.db then
+        return
+    end
+    self.scanCheck:SetChecked(ns.db.autoScan ~= false)
+    self.bagCheck:SetChecked(ns.db.bagHighlights and true or false)
+    self.awayCheck:SetChecked(ns.db.bagHighlightsAway and true or false)
+    if ns.db.bagHighlights then
+        self.awayCheck:Enable()
+        self.awayCheck.label:SetTextColor(0.90, 0.86, 0.74)
+    else
+        self.awayCheck:Disable()
+        self.awayCheck.label:SetTextColor(0.45, 0.42, 0.36)
+    end
+    local ignored = 0
+    for _ in pairs(ns.db.ignoredItems or {}) do
+        ignored = ignored + 1
+    end
+    if self.settingsNote then
+        self.settingsNote:SetText(string.format(
+            "Ctrl-Right-Click a bag item to ignore it. %d item%s ignored. The bag gear can start advising an ignored item again.",
+            ignored,
+            ignored == 1 and " is" or "s are"
+        ))
+    end
+end
+
 function UI:ApplyTab()
-    local farm = self.tab == "farm" or self.tab == nil
+    local farm = self.tab == "farm"
     local session = self.tab == "session"
     local flips = self.tab == "ahf"
+    local settings = self.tab == "settings"
+    local home = self.tab == "home" or self.tab == nil
     if self.hero then
         self.hero:SetShown(farm)
     end
@@ -1300,8 +1450,27 @@ function UI:ApplyTab()
     if self.sessionPage then
         self.sessionPage:SetShown(session)
     end
+    if self.settingsPage then
+        self.settingsPage:SetShown(settings)
+    end
+    if self.homeNote then
+        self.homeNote:SetShown(home)
+    end
+    local footer = farm or flips
+    if self.status then
+        self.status:SetShown(footer)
+    end
+    if self.scanBtn then
+        self.scanBtn:SetShown(footer)
+    end
+    if settings then
+        self:RefreshSettings()
+    end
     if not session then
         self:DisarmResetSession()
+    end
+    if self.frame and not (ns.db and ns.db.collapsed) then
+        self.frame:SetHeight(self:PageHeight())
     end
     self:PaintTabs()
 end
@@ -1378,13 +1547,19 @@ function UI:RefreshSessionBar()
         return
     end
     local summary = ns:SessionSummary()
-    local r, g, b, mood = SessionTone(summary.net)
-    self.sessionNet:SetText(SignedMoney(summary.net))
+    local r, g, b, mood = SessionTone(summary.cash)
+    self.sessionNet:SetText(SignedMoney(summary.cash))
     self.sessionNet:SetTextColor(r, g, b)
+    if self.spentValue then
+        self.spentValue:SetText(ns:MoneyText(summary.spent or 0))
+    end
+    if self.projectedValue then
+        self.projectedValue:SetText(ns:MoneyText(summary.projected or 0))
+    end
     if summary.played >= 60 then
-        self.sessionRate:SetText(SignedMoney(summary.perHour) .. " / hour")
+        self.sessionRate:SetText(SignedMoney(summary.perHour) .. "/h")
     else
-        self.sessionRate:SetText("Gold / hour after 1 min")
+        self.sessionRate:SetText("after 1 min")
     end
     self.sessionRate:SetTextColor(r, g, b)
     self.sessionMood:SetText(mood .. "  ·  " .. PlayedText(summary.played))
@@ -1397,10 +1572,12 @@ function UI:RefreshLive()
     if not self.frame then
         return
     end
+    self:RefreshSessionBar()
     if self.sessionPage and self.sessionPage:IsShown() then
         self:RefreshSession()
-    else
-        self:RefreshSessionBar()
+    end
+    if self.settingsPage and self.settingsPage:IsShown() then
+        self:RefreshSettings()
     end
     if self.status then
         self.status:SetText(ns:ScanAgeText())
@@ -1412,33 +1589,35 @@ function UI:RefreshSession()
         return
     end
     local summary = ns:SessionSummary()
-    local r, g, b, mood = SessionTone(summary.net)
-    if summary.net > 0 then
+    local r, g, b, mood = SessionTone(summary.cash)
+    if summary.cash > 0 then
         self.sessionVerdict:SetText("Ahead")
-    elseif summary.net < 0 then
+    elseif summary.cash < 0 then
         self.sessionVerdict:SetText("Behind")
     else
         self.sessionVerdict:SetText("Even")
     end
     self.sessionVerdict:SetTextColor(r, g, b)
-    self.sessionBig:SetText(SignedMoney(summary.net))
+    self.sessionBig:SetText(SignedMoney(summary.cash))
     self.sessionBig:SetTextColor(r, g, b)
     if summary.played >= 60 then
-        self.sessionHour:SetText("Projected  ·  " .. SignedMoney(summary.perHour) .. " / hour  ·  " .. PlayedText(summary.played))
+        self.sessionHour:SetText("Haul growth  ·  " .. SignedMoney(summary.perHour) .. " / hour  ·  " .. PlayedText(summary.played))
     else
-        self.sessionHour:SetText("Projected  ·  gold / hour after 1 min  ·  " .. PlayedText(summary.played))
+        self.sessionHour:SetText("Haul growth  ·  gold / hour after 1 min  ·  " .. PlayedText(summary.played))
     end
     self.sessionHour:SetTextColor(0.86, 0.80, 0.62)
     if self.cashCard then
-        local cr, cg, cb = SessionTone(summary.cash)
-        self.cashCard.value:SetText(SignedMoney(summary.cash))
-        self.cashCard.value:SetTextColor(cr, cg, cb)
+        self.cashCard.label:SetText("SPENT")
+        self.cashCard.value:SetText(ns:MoneyText(summary.spent or 0))
+        self.cashCard.value:SetTextColor(0.92, 0.48, 0.40)
     end
     if self.haulCard then
-        self.haulCard.value:SetText(ns:MoneyText(summary.haul))
+        self.haulCard.label:SetText("PROJECTED")
+        self.haulCard.value:SetText(ns:MoneyText(summary.projected or 0))
         self.haulCard.value:SetTextColor(0.93, 0.82, 0.48)
     end
-    self.sessionNote:SetText("Reset haul recounts bag items you plan to sell. That total stays out of gold / hour.")
+    local listedNote = summary.listedKnown and ("Auctions " .. ns:MoneyText(summary.listed or 0) .. " after the cut.") or "Open the auction house to count what you have listed."
+    self.sessionNote:SetText("Bags " .. ns:MoneyText(summary.haul or 0) .. ". " .. listedNote)
 
     local peak = 1
     for i = 1, #summary.trades do
@@ -1898,8 +2077,8 @@ function UI:RefreshWidget()
         return
     end
     local summary = ns:SessionSummary()
-    local r, g, b, mood = SessionTone(summary.net)
-    self.miniNet:SetText(SignedMoney(summary.net))
+    local r, g, b, mood = SessionTone(summary.cash)
+    self.miniNet:SetText(SignedMoney(summary.cash))
     self.miniNet:SetTextColor(r, g, b)
     if summary.played >= 60 then
         self.miniRate:SetText(SignedMoney(summary.perHour) .. " / hour")
@@ -1909,9 +2088,9 @@ function UI:RefreshWidget()
     self.miniRate:SetTextColor(r, g, b)
     self.miniMood:SetText(mood .. "  ·  " .. PlayedText(summary.played))
     self.miniMood:SetTextColor(r, g, b)
-    if summary.net < 0 then
+    if summary.cash < 0 then
         self:SetCollapsedBorder(0.82, 0.30, 0.24, 1)
-    elseif summary.net > 0 then
+    elseif summary.cash > 0 then
         self:SetCollapsedBorder(0.42, 0.72, 0.38, 1)
     else
         self:SetCollapsedBorder(0.72, 0.55, 0.22, 0.9)
@@ -1956,13 +2135,17 @@ function UI:ApplyCollapsed()
         self.identity,
         self.professions,
         self.sessionBar,
+        self.homeTab,
         self.farmTab,
         self.sessionTab,
         self.ahfTab,
+        self.settingsTab,
+        self.homeNote,
         self.hero,
         self.ledger,
         self.flipPage,
         self.sessionPage,
+        self.settingsPage,
         self.status,
         self.scanBtn,
     }
@@ -2016,7 +2199,7 @@ function UI:ApplyCollapsed()
         end
         self:RefreshWidget()
     else
-        frame:SetSize(WIDTH, HEIGHT)
+        frame:SetSize(WIDTH, UI:PageHeight())
         PaintBackdrop(frame, 0.055, 0.048, 0.038, 0.97)
         if self.fadeFill then
             self.fadeFill:Hide()
@@ -2054,24 +2237,20 @@ function UI:ApplyCollapsed()
             self.minimize:SetPushedAtlas("ui-questtrackerbutton-collapse-all-pressed")
         end
         if self.identity then
-            self.identity:Show()
+            self.identity:Hide()
         end
         if self.professions then
-            self.professions:Show()
+            self.professions:Hide()
         end
         if self.sessionBar then
             self.sessionBar:Show()
         end
-        if self.farmTab then
+        if self.homeTab then
+            self.homeTab:Show()
             self.farmTab:Show()
             self.sessionTab:Show()
             self.ahfTab:Show()
-        end
-        if self.status then
-            self.status:Show()
-        end
-        if self.scanBtn then
-            self.scanBtn:Show()
+            self.settingsTab:Show()
         end
         self:ApplyTab()
     end

@@ -305,11 +305,13 @@ SlashCmdList["GILD"] = function(msg)
         ns:Print("gold coin moved back to the right edge.")
     elseif command == "ahf" or command == "flip" then
         ns.UI:ShowTab("ahf")
-    elseif command == "session" then
+    elseif command == "session" or command == "details" then
         ns.UI:ShowTab("session")
+    elseif command == "settings" or command == "config" then
+        ns.UI:ShowTab("settings")
     elseif command == "mini" or command == "widget" then
         ns.UI:Collapse()
     else
-        ns:Print("commands: /gf, /gf bags, /gf scan, /gf go, /gf coin, /gf ahf, /gf session, /gf mini")
+        ns:Print("commands: /gf, /gf bags, /gf scan, /gf go, /gf coin, /gf ahf, /gf session, /gf settings, /gf mini")
     end
 end
